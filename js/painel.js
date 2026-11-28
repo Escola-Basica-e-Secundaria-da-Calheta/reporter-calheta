@@ -273,7 +273,7 @@ async function irPag(n){
  EZ.bgUrl=c.toDataURL('image/jpeg',.85);
  desenharZonasEd();ladoEd();ligarRato();
 }
-const ICONE={artigo:'📰',sondagem:'🗳️',jogo:'🧩',animacao:'✨',media:'🎧'};
+const ICONE={artigo:'📰',imagem:'🔍',sondagem:'🗳️',jogo:'🧩',animacao:'✨',media:'🎧'};
 function desenharZonasEd(){
  const pg=$('#ezpg');if(!pg)return;pg.querySelectorAll('.ezz,.eztb').forEach(x=>x.remove());
  EZ.e.zonas.filter(z=>z.p===EZ.pag).forEach(z=>{const d=document.createElement('div');d.className='ezz t-'+z.t+(EZ.sel===z?' sel':'');d.dataset.id=z.id;d.style.cssText=`left:${pct(z.r[0])};top:${pct(z.r[1])};width:${pct(z.r[2])};height:${pct(z.r[3])}`;
@@ -327,9 +327,10 @@ function ladoEd(){
   <div class="dica"><b>Como funciona</b><ul><li>Clica numa zona para a escolher; arrasta para a mudar de sítio e puxa os cantos para a ajustar.</li><li><b>＋ Desenhar zona</b>: arrasta sobre a página (o título e o texto vêm do PDF) para marcar um artigo, uma sondagem, um jogo, um título para animar ou um áudio/vídeo.</li><li>Nos jogos, a zona tem de ficar <b>exatamente</b> por cima da grelha impressa.</li><li>No fim, <b>Guardar</b>.</li></ul></div>`;
   L.onclick=ev=>{const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
  const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
- const escolha=EZ.nova===z?`<div class="ezesc"><b>O que é esta zona?</b><div class="ezesc-b">${[['artigo','📰','Artigo'],['animacao','✨','Só animação'],['sondagem','🗳️','Sondagem'],['jogo','🧩','Jogo'],['media','🎧','Áudio / vídeo']].map(([t,i,n])=>`<button class="btn sm${z.t===t?' pri':''}" data-tipo="${t}">${i} ${n}</button>`).join('')}</div></div>`:'';
+ const escolha=EZ.nova===z?`<div class="ezesc"><b>O que é esta zona?</b><div class="ezesc-b">${[['artigo','📰','Artigo'],['imagem','🔍','Imagem (ampliar)'],['animacao','✨','Só animação'],['sondagem','🗳️','Sondagem'],['jogo','🧩','Jogo'],['media','🎧','Áudio / vídeo']].map(([t,i,n])=>`<button class="btn sm${z.t===t?' pri':''}" data-tipo="${t}">${i} ${n}</button>`).join('')}</div></div>`:'';
  let h=escolha+`<div class="ezl-top"><h3>${ICONE[z.t]} ${TIPOS_ZONA[z.t]}</h3><button class="btn sm ic" data-acao="fechar" aria-label="Fechar">✕</button></div>
  <label>Tipo de zona</label><select class="campo" data-k="t">${opt(Object.entries(TIPOS_ZONA),z.t)}</select>`;
+ if(z.t==='imagem')h+=`<label>Legenda <small>(opcional, aparece por baixo da imagem ampliada)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}"><p class="nota">No jornal online, tocar nesta zona abre a imagem ampliada num modal. Ajusta a zona aos limites da imagem.</p>`;
  if(z.t==='artigo'||z.t==='media')h+=`<label>Título</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
  if(z.t==='artigo'){
   h+=`<label>Secção</label><input class="campo" data-k="s" value="${esc(z.s||'')}" placeholder="Ex.: Acontece na escola"><label>Autores</label><input class="campo" data-k="au" value="${esc(z.au||'')}">
@@ -376,7 +377,7 @@ function ladoEd(){
   if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);if(!z.imgApp)z.g.area=[0,0,1,1];z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
   if(k==='gd'||k==='gw'||k==='yt')ladoEd()};
  L.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const a=b.dataset.acao;
-  if(b.dataset.tipo){z.t=b.dataset.tipo;if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
+  if(b.dataset.tipo){z.t=b.dataset.tipo;if(z.t==='imagem'){z.ti='';delete z.tx;delete z.tb}if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
   if(b.dataset.tirarf!=null){z.fotos.splice(+b.dataset.tirarf,1);sujo();return ladoEd()}
   if(a==='fechar'){EZ.sel=null;desenharZonasEd();return ladoEd()}
   if(a==='apagar'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Tocar outra vez para apagar';return}EZ.e.zonas=EZ.e.zonas.filter(q=>q!==z);EZ.sel=null;sujo();contarMini();desenharZonasEd();return ladoEd()}

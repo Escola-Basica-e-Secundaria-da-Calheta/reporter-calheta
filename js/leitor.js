@@ -52,7 +52,7 @@ async function abrirEdicao(n,pag,zid){
  $('#faixa').textContent=modo==='erro'?'Sem ligação ao servidor: as reações e os comentários não ficam guardados. Tenta mais tarde.':e.pub===false?'Rascunho: só os professores veem esta edição.':'Edição de exemplo: as edições verdadeiras aparecem aqui quando forem postas no ar.';
  if(!mesma){
   $('#livro').innerHTML='<div class="carrega"><span class="roda"></span>A abrir o jornal…</div>';
-  IMG.forEach(u=>URL.revokeObjectURL(u));IMG.clear();IMGS.clear();COR.clear();VISTAS.clear();
+  IMG.forEach(u=>URL.revokeObjectURL(u));IMG.clear();COR.clear();VISTAS.clear();
   try{const lib=await pdfLib();if(DOC)DOC.destroy();DOC=await lib.getDocument({url:await urlMedia(e.pdf),disableAutoFetch:false}).promise;NP=DOC.numPages;
    const p1=await DOC.getPage(1),vp=p1.getViewport({scale:1});RATIO=vp.height/vp.width}
   catch(err){console.warn(err);mostrarErro('Não foi possível abrir o PDF desta edição. Verifica a ligação à internet e tenta outra vez.');return}
@@ -102,7 +102,7 @@ function depoisDeVirar(){
  $('#contador').textContent=(v.length>1?(v[0]+1)+'–'+(v[1]+1):(v[0]+1))+' / '+NP;
  $('#ant').disabled=CUR<=0;$('#seg').disabled=v[v.length-1]>=NP-1;
  const want=new Set();v.forEach(i=>{for(let d=-2;d<=3;d++)if(i+d>=0&&i+d<NP)want.add(i+d)});
- [...want].sort((a,b)=>Math.abs(a-v[0])-Math.abs(b-v[0])).forEach(i=>{pedirPagina(i,larguraRender());$$(`#livro .pagina[data-i="${i}"]`).forEach(p=>{if(!p.dataset.il){p.dataset.il=1;botoesImagens(p,i)}})});
+ [...want].sort((a,b)=>Math.abs(a-v[0])-Math.abs(b-v[0])).forEach(i=>{pedirPagina(i,larguraRender());});
  v.forEach(i=>{animarPagina(i);if(!VISTAS.has(i)){VISTAS.add(i);$$(`.pagina[data-i="${i}"] .zn`).forEach(z=>{z.classList.remove('pisca');void z.offsetWidth;z.classList.add('pisca')})}});
  if(ED&&!$('#lat.aberto'))history.replaceState(null,'','#n'+ED.n+'/p'+(v[0]+1));
  if(ZOOM>1)abrirZoom();
@@ -140,30 +140,6 @@ function mostrarImg(i,k){
  if(visiveisAgora().includes(i))animarPagina(i);
 }
 
-/* ---------- imagens da página: detetadas no PDF, tocáveis para ampliar ---------- */
-const IMGS=new Map();
-async function imagensPagina(i){
- if(IMGS.has(i))return IMGS.get(i);
- const pr=(async()=>{const lib=await pdfLib(),pg=await DOC.getPage(i+1),vp=pg.getViewport({scale:1}),W=vp.width,H=vp.height,O=lib.OPS,out=[];
-  try{const ops=await pg.getOperatorList();const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];let m=[1,0,0,1,0,0];const st=[];
-   for(let k=0;k<ops.fnArray.length;k++){const f=ops.fnArray[k],a=ops.argsArray[k];
-    if(f===O.save)st.push(m.slice());else if(f===O.restore)m=st.pop()||[1,0,0,1,0,0];else if(f===O.transform)m=mul(m,a);
-    else if(f===O.paintFormXObjectBegin){st.push(m.slice());if(a&&a[0])m=mul(m,a[0])}else if(f===O.paintFormXObjectEnd)m=st.pop()||[1,0,0,1,0,0];
-    else if(f===O.paintImageXObject||f===O.paintJpegXObject||f===O.paintInlineImageXObject||f===O.paintImageXObjectRepeat){
-     const pts=[[0,0],[1,0],[0,1],[1,1]].map(([u,v])=>vp.convertToViewportPoint(m[0]*u+m[2]*v+m[4],m[1]*u+m[3]*v+m[5]));
-     const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),b=[Math.max(0,Math.min(...xs)),Math.max(0,Math.min(...ys)),Math.min(W,Math.max(...xs)),Math.min(H,Math.max(...ys))];
-     const r=[b[0]/W,b[1]/H,(b[2]-b[0])/W,(b[3]-b[1])/H],ar=r[2]*r[3];
-     /* nem ícones pequenos nem fundos de página inteira */
-     if(ar>.012&&ar<.8&&r[2]>.06&&r[3]>.04&&!out.some(o=>Math.abs(o[0]-r[0])<.005&&Math.abs(o[1]-r[1])<.005&&Math.abs(o[2]-r[2])<.005))out.push(r)}}}catch(e){console.warn(e)}
-  /* tirar as que estão por cima dos jogos e das animações (essas zonas têm prioridade) */
-  const zs=(ED.zonas||[]).filter(z=>z.p===i+1&&(z.t==='jogo'||z.t==='animacao'||z.t==='media'));
-  const sob=(a,b)=>{const x=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),y=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));return x*y/(a[2]*a[3])};
-  return out.filter(r=>!zs.some(z=>sob(r,z.r)>.4))})();
- IMGS.set(i,pr);return pr;
-}
-async function botoesImagens(pag,i){const il=pag.querySelector('.il');if(!il)return;const L=await imagensPagina(i);if(!il.isConnected)return;
- il.innerHTML=L.map((r,k)=>`<button class="zi" data-pi="${i}" data-k="${k}" style="left:${pct(r[0])};top:${pct(r[1])};width:${pct(r[2])};height:${pct(r[3])}" aria-label="Ampliar a imagem ${k+1} da página ${i+1}"><span>🔍</span></button>`).join('')}
-
 /* ---------- zonas sobre a página ---------- */
 const pct=v=>(v*100).toFixed(3)+'%';
 function preencherZonas(pag,i,noZoom){
@@ -175,6 +151,7 @@ function preencherZonas(pag,i,noZoom){
    al.insertAdjacentHTML('beforeend',`<div class="anim-capa" style="left:${pct(r[0])};top:${pct(r[1])};width:${pct(r[2])};height:${pct(r[3])}"></div><div class="anim a-${esc(a||'surgir')}" style="left:${pct(r[0])};top:${pct(r[1])};width:${pct(r[2])};height:${pct(r[3])};background-size:${(100/r[2]).toFixed(3)}% ${(100/r[3]).toFixed(3)}%;background-position:${r[2]<1?(r[0]/(1-r[2])*100).toFixed(3):0}% ${r[3]<1?(r[1]/(1-r[3])*100).toFixed(3):0}%"></div>`);
    if(z.t==='animacao')return;
   }
+  if(z.t==='imagem'){zl.insertAdjacentHTML('beforeend',`<button class="zi" data-z="${esc(z.id)}" style="left:${pct(x)};top:${pct(y)};width:${pct(w)};height:${pct(h)}" aria-label="Ampliar a imagem${z.ti?': '+esc(z.ti):''}"><span>🔍</span></button>`);return}
   zl.insertAdjacentHTML('beforeend',`<button class="zn t-${z.t}" data-z="${esc(z.id)}" style="left:${pct(x)};top:${pct(y)};width:${pct(w)};height:${pct(h)}" aria-label="${esc(rotuloZona(z))}"></button><button class="zb t-${z.t}" data-z="${esc(z.id)}" tabindex="-1" aria-hidden="true" style="right:${pct(Math.max(0,1-x-w))};top:${pct(Math.min(.97,y+h))}">${pilula(z)}</button>`);
  });
 }
@@ -191,7 +168,7 @@ function pilula(z){
  return partes.length?partes.join('<i></i>'):'💬 Participa';
 }
 function atualizarPilulas(){$$('.zb').forEach(b=>{const z=(ED.zonas||[]).find(x=>x.id===b.dataset.z);if(z)b.innerHTML=pilula(z)})}
-document.addEventListener('click',ev=>{const zi=ev.target.closest('.zi');if(zi&&ED){ev.preventDefault();return ampliarImagem(+zi.dataset.pi,+zi.dataset.k)}const b=ev.target.closest('.zn,.zb');if(!b||!ED)return;ev.preventDefault();const z=(ED.zonas||[]).find(x=>x.id===b.dataset.z);if(z)abrirZona(z,'app')});
+document.addEventListener('click',ev=>{const zi=ev.target.closest('.zi');if(zi&&ED){ev.preventDefault();const z=(ED.zonas||[]).find(x=>x.id===zi.dataset.z);if(z)return ampliarImagem(z);return}const b=ev.target.closest('.zn,.zb');if(!b||!ED)return;ev.preventDefault();const z=(ED.zonas||[]).find(x=>x.id===b.dataset.z);if(z)abrirZona(z,'app')});
 
 /* ---------- animações dos títulos ---------- */
 function animarPagina(i){$$(`.pagina[data-i="${i}"] .anim, #zoomv .pagina[data-i="${i}"] .anim`).forEach(a=>{if(!a.style.backgroundImage)return;a.classList.remove('run');void a.offsetWidth;a.classList.add('run');a.previousElementSibling.classList.add('on')})}
@@ -220,7 +197,7 @@ function abrirZoom(foco){
  zv.hidden=false;document.body.classList.add('zoom');
  const v=visiveisAgora(),w=Math.round(PW*ZOOM),h=Math.round(PH*ZOOM);
  zv.innerHTML=`<div class="zoomin" style="--pw:${w}px">${v.map(i=>`<div class="pagina" data-i="${i}" style="width:${w}px;height:${h}px"><div class="papel"><img class="pimg" alt="Página ${i+1} ampliada"><div class="al"></div><div class="zl"></div><div class="il"></div></div></div>`).join('')}</div>`;
- v.forEach(i=>{const p=zv.querySelector(`.pagina[data-i="${i}"]`);preencherZonas(p,i,true);botoesImagens(p,i);const k=chaveImg(i);if(k){p.querySelector('.pimg').src=IMG.get(k);p.querySelector('.pimg').dataset.k=k}
+ v.forEach(i=>{const p=zv.querySelector(`.pagina[data-i="${i}"]`);preencherZonas(p,i,true);const k=chaveImg(i);if(k){p.querySelector('.pimg').src=IMG.get(k);p.querySelector('.pimg').dataset.k=k}
   pedirPagina(i,Math.min(4000,Math.round(w*Math.min(2,window.devicePixelRatio||1))))});
  requestAnimationFrame(()=>{if(prev){zv.scrollLeft=prev.sx*zv.scrollWidth;zv.scrollTop=prev.sy*zv.scrollHeight}else if(foco){zv.scrollLeft=foco[0]*zv.scrollWidth-zv.clientWidth/2;zv.scrollTop=foco[1]*zv.scrollHeight-zv.clientHeight/2}else{zv.scrollLeft=(zv.scrollWidth-zv.clientWidth)/2}});
  $('#zmenos').disabled=false;$('#zmais').disabled=ZOOM>=ZN[ZN.length-1];

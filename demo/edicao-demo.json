@@ -292,6 +292,18 @@
    "t": "media",
    "ti": "Podcast da biblioteca (exemplo)",
    "audio": "demo/audio-exemplo.mp3"
+  },
+  {
+   "id": "lua-imagem",
+   "p": 2,
+   "r": [
+    0.6807,
+    0.1176,
+    0.2483,
+    0.2334
+   ],
+   "t": "imagem",
+   "ti": "A lua desenhada pelos alunos (exemplo)"
   }
  ]
 }

@@ -274,24 +274,24 @@ function xadrez(z,ov,jb){
  jb.querySelector('#xrep').onclick=()=>{sel=-1;ov.querySelectorAll('.xvoa').forEach(x=>x.remove());ov.querySelectorAll('.mate').forEach(x=>x.classList.remove('mate'));ov.querySelectorAll('.xc').forEach(x=>x.style.background='');msg.className='msg';msg.textContent='';marcar()};
 }
 
-/* --- ampliar uma imagem da página (recorte do PDF em alta resolução), com as outras imagens da mesma página --- */
-async function ampliarImagem(i,k){
- const L=await imagensPagina(i);if(!L.length)return;registar('_img','app');
+/* --- ampliar uma zona «imagem» (recorte do PDF em alta resolução), com as outras imagens da mesma página --- */
+async function ampliarImagem(z0){
+ const L=(ED.zonas||[]).filter(z=>z.t==='imagem'&&z.p===z0.p);let k=Math.max(0,L.indexOf(z0));registar(z0.id,'app');
  const m=abrirModal(`<div class="lb"><button class="btn ic lb-x" data-fechar aria-label="Fechar">✕</button>${L.length>1?'<button class="lb-n ant" aria-label="Imagem anterior">‹</button><button class="lb-n seg" aria-label="Imagem seguinte">›</button>':''}
-  <div class="lb-zoom"><div class="carrega"><span class="roda"></span></div></div><span class="lb-c"></span><span class="lb-dica">Toca na imagem para ampliar mais</span></div>`,'escuro');
+  <figure class="lb-fig"><div class="lb-zoom"><div class="carrega"><span class="roda"></span></div></div><figcaption></figcaption></figure><span class="lb-c"></span><span class="lb-dica">Toca na imagem para ampliar mais</span></div>`,'escuro');
  const box=m.querySelector('.lb-zoom');
- const mostrar=async()=>{box.innerHTML='<div class="carrega"><span class="roda"></span></div>';const r=L[k];
-  const pg=await DOC.getPage(i+1),vp0=pg.getViewport({scale:1}),alvo=Math.min(2600,Math.max(1200,window.innerWidth*(window.devicePixelRatio||1)*1.3)),s=Math.min(6,alvo/(r[2]*vp0.width)),vp=pg.getViewport({scale:s});
+ const mostrar=async()=>{box.innerHTML='<div class="carrega"><span class="roda"></span></div>';const z=L[k],r=z.r;
+  const pg=await DOC.getPage(z.p),vp0=pg.getViewport({scale:1}),alvo=Math.min(2600,Math.max(1200,window.innerWidth*(window.devicePixelRatio||1)*1.3)),s=Math.min(6,alvo/(r[2]*vp0.width)),vp=pg.getViewport({scale:s});
   const c=document.createElement('canvas');c.width=Math.round(r[2]*vp.width);c.height=Math.round(r[3]*vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.translate(-r[0]*vp.width,-r[1]*vp.height);
   await pg.render({canvasContext:x,viewport:vp}).promise;if(!m.isConnected)return;
-  const im=new Image();im.alt='Imagem '+(k+1)+' da página '+(i+1);im.src=c.toDataURL('image/jpeg',.92);box.innerHTML='';box.appendChild(im);
+  const im=new Image();im.alt=z.ti||'Imagem ampliada';im.src=c.toDataURL('image/jpeg',.92);box.innerHTML='';box.appendChild(im);
+  m.querySelector('figcaption').textContent=z.ti||'';
   im.onclick=ev=>{const g=box.classList.toggle('grande');if(g){const rb=im.getBoundingClientRect();requestAnimationFrame(()=>{box.scrollLeft=(ev.offsetX/rb.width)*box.scrollWidth-box.clientWidth/2;box.scrollTop=(ev.offsetY/rb.height)*box.scrollHeight-box.clientHeight/2})}};
-  const cc=m.querySelector('.lb-c');cc.textContent=L.length>1?(k+1)+' / '+L.length:''};
+  m.querySelector('.lb-c').textContent=L.length>1?(k+1)+' / '+L.length:''};
  if(L.length>1){m.querySelector('.ant').onclick=()=>{k=(k-1+L.length)%L.length;box.classList.remove('grande');mostrar()};m.querySelector('.seg').onclick=()=>{k=(k+1)%L.length;box.classList.remove('grande');mostrar()};
   const tk=ev=>{if(ev.key==='ArrowLeft')m.querySelector('.ant').click();if(ev.key==='ArrowRight')m.querySelector('.seg').click()};document.addEventListener('keydown',tk);m._fechar=()=>document.removeEventListener('keydown',tk)}
  mostrar();
 }
-
 /* --- áudio e vídeo num modal (vídeo grande, a tocar logo) --- */
 async function abrirMedia(z,origem,soVideo){
  if(!soVideo)registar(z.id,origem);
