@@ -353,7 +353,11 @@ function ladoEd(){
   <label>A grelha ocupa</label><select class="campo" data-k="garea"><option value="zona"${!z.imgApp?' selected':''}>a zona inteira (desenhei a zona à volta da grelha / tabuleiro)</option><option value="img"${z.imgApp?' selected':''}>a imagem da app (com margens e coordenadas)</option></select>
   <p class="nota">As linhas azuis na página mostram onde ficam as casas online: puxa os cantos da zona até baterem certo com a grelha impressa.</p>`:''}<label>Nome</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
   if(z.jogo){}
-  else if(z.j==='cruzadas'||z.j==='xadrez'||z.j==='termo')h+='<p class="nota">Este jogo só funcionam online se forem criadas no separador <b>Jogos</b>.</p>';
+  else if(z.j==='termo'){const g=z.g||{};h+=`<label>Palavra secreta <small>(4 a 7 letras; os acentos não contam)</small></label><input class="campo mono" data-k="tw" maxlength="7" value="${esc(g.w||'')}" style="text-transform:uppercase" placeholder="NATAL">
+   <label>Pista <small>(opcional, aparece no jogo online)</small></label><input class="campo" data-k="td" value="${esc(g.dica||'')}">
+   <label>Tentativas <small>(linhas da grelha)</small></label><input class="campo" data-k="tn" type="number" min="3" max="8" value="${g.n||6}">
+   ${g.w&&(g.w.length<4||g.w.length>7)?'<p class="msg err">A palavra tem de ter entre 4 e 7 letras.</p>':''}<p class="nota">Desenha a zona só à volta dos quadrados (sem os números das linhas). As linhas azuis mostram onde ficam as casas online.</p>`}
+  else if(z.j==='cruzadas'||z.j==='xadrez')h+='<p class="nota">Este jogo só funcionam online se forem criadas no separador <b>Jogos</b>.</p>';
   else if((z.j||'sudoku')==='sudoku'){const d=(g.d||'').padEnd(81,'0');const sol=resolverSudoku(d.replace(/[^0-9]/g,'0'));
    h+=`<label>Números impressos <small>(9 linhas; ponto = casa vazia)</small></label><textarea class="campo mono" rows="9" data-k="gd">${Array.from({length:9},(_,r)=>d.slice(r*9,r*9+9).replace(/0/g,'.')).join('\n')}</textarea>
    <p class="msg ${sol?'ok':'err'}">${sol?'✓ O sudoku tem solução.':'✗ Assim o sudoku não tem solução: confirma os números.'}</p>`}
@@ -370,14 +374,15 @@ function ladoEd(){
   else if(k==='gd'){z.g=z.g||{area:[0,0,1,1]};z.g.d=el.value.split('\n').slice(0,9).map(r=>r.replace(/[^0-9.]/g,'').replace(/\./g,'0').padEnd(9,'0').slice(0,9)).join('').padEnd(81,'0');delete z.g.s}
   else if(k==='gl'){z.g=z.g||{area:[0,0,1,1]};z.g.l=el.value.split('\n').map(r=>norm(r).toUpperCase().replace(/[^A-Z·.]/g,'')).filter(Boolean)}
   else if(k==='gw'){z.g=z.g||{area:[0,0,1,1]};z.g.w=el.value.split('\n').map(w=>w.trim()).filter(Boolean)}
+  else if(k==='tw'||k==='td'||k==='tn'){z.g=z.g||{area:[0,0,1,1]};if(k==='tw'){z.g.w=palavraJogo(el.value);desenharZonasEd()}if(k==='td')z.g.dica=el.value;if(k==='tn'){z.g.n=Math.max(3,Math.min(8,+el.value||6));desenharZonasEd()}}
   sujo()};
  L.onchange=ev=>{const el=ev.target,k=el.dataset.k;if(!k)return;
   if(k==='t'){z.t=el.value;if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
-  if(k==='anim'||k==='a'||k==='j'){z[k]=el.value||undefined;if(k==='j')z.g={area:[0,0,1,1]};sujo();desenharZonasEd();ladoEd();if(k==='a')preverAnim(z);if(k==='anim'&&z.anim&&z.tb)preverAnim(z);return}
+  if(k==='anim'||k==='a'||k==='j'){z[k]=el.value||undefined;if(k==='j'){z.g={area:[0,0,1,1]};if(z[k]==='termo')z.g.n=6;}sujo();desenharZonasEd();ladoEd();if(k==='a')preverAnim(z);if(k==='anim'&&z.anim&&z.tb)preverAnim(z);return}
   if(k==='aberta'){z.aberta=el.checked;sujo()}
   if(k==='garea'){z.imgApp=el.value==='img';const j=(EZ.jogos||[]).find(x=>x.id===z.jogo);z.g.area=z.imgApp&&j?areaJogo(j):[0,0,1,1];sujo();desenharZonasEd();return ladoEd()}
   if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);if(!z.imgApp)z.g.area=[0,0,1,1];z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
-  if(k==='gd'||k==='gw'||k==='yt')ladoEd()};
+  if(k==='gd'||k==='gw'||k==='yt'||k==='tw')ladoEd()};
  L.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const a=b.dataset.acao;
   if(b.dataset.tipo){z.t=b.dataset.tipo;if(z.t==='imagem'){z.ti='';delete z.tx;delete z.tb}if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
   if(b.dataset.tirarf!=null){z.fotos.splice(+b.dataset.tirarf,1);sujo();return ladoEd()}
