@@ -45,3 +45,4 @@ Desde novembro de 2026 (os telemóveis deixam de se usar na escola), o jornal pa
 - Código: `js/comum.js` (configuração e base de dados), `leitor.js`, `interacoes.js`, `painel.js`, `fotos-word.js`; estilos em `app.css`. Edição de exemplo em `demo/`.
 
 - **Jogos criados na app** (painel → Jogos): sudoku (fácil/médio/difícil, solução única), sopa de letras e palavras cruzadas (palavra - pista). Descarrega-se a imagem (PNG transparente) para pôr no Canva no sítio do jogo, o texto (palavras ou pistas) e a solução. Ao carregar o PDF, a app reconhece as imagens (comparação visual) e cria as zonas já com as respostas, por isso o papel e o online ficam iguais.
+- `v21.sql` (28/11/2026): `estado_sessao()`, que a app usa para detetar quando o Supabase deixa de aceitar as sessões (pedidos com sessão a chegar como `anon`, erro 42501). Solução: reiniciar o projeto no Supabase.

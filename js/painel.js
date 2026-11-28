@@ -9,13 +9,15 @@ async function painelProf(){
  try{PEDS=(await db.edicoes()).filter(e=>!e.exemplo)}catch(e){console.warn(e);PEDS=[]}
  const N=[['edicoes','📰 Edições'],['moderacao','💬 Moderação'],['estat','📊 Estatísticas'],['jogos','🧩 Jogos'],['word','🖼 Fotos do Word'],['profs','👩‍🏫 Professores'],['ajuda','❓ Ajuda']];
  p.innerHTML=`<header class="pp-top"><a class="logo" href="#">Repórter da Calheta</a><span class="pp-et">Painel do professor</span><button class="pp-v lnkv" id="pver" title="Ver as novidades">Participa ${VERSAO}${modo!=='online'?' · demonstração':''}</button>
-  <span class="pp-d"><a class="btn sm" href="#">Ver o jornal</a><button class="btn sm" id="psair">Terminar sessão</button></span></header>
+  <button class="saude" id="psaude" title="Estado do servidor">●</button><span class="pp-d"><a class="btn sm" href="#">Ver o jornal</a><button class="btn sm" id="psair">Terminar sessão</button></span></header>
   <nav class="pp-tabs" role="tablist">${N.map(([k,t])=>`<button role="tab" data-aba="${k}" aria-selected="${PABA===k}" class="${PABA===k?'on':''}">${t}<span class="pp-n" data-n="${k}"></span></button>`).join('')}</nav>
   ${modo==='erro'?'<p class="pp-erro">⚠️ Sem ligação ao Supabase: o que fizeres agora fica só neste browser (modo de demonstração). Verifica a internet e recarrega a página.</p>':''}<section class="pp-corpo" id="pane"></section>`;
  $('.pp-tabs').onclick=ev=>{const b=ev.target.closest('[data-aba]');if(!b)return;PABA=b.dataset.aba;LS.set('p2-aba',PABA);$$('.pp-tabs button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',String(x===b))});abrirAba()};
  $('#psair').onclick=async()=>{if(modo==='online'){try{await db.cl.auth.signOut();await db.cl.auth.signInAnonymously()}catch(e){}}else LS.set('p2-prof-demo',false);prof=false;painelProf()};
  abrirAba();contarPendentes();
  const pv=$('#pver');if(pv)pv.onclick=verNovidades;
+ mostrarSaude();clearInterval(window._saudeT);window._saudeT=setInterval(()=>{if(PP().hidden)return;mostrarSaude()},300000);
+ $('#psaude').onclick=()=>mostrarSaude(true);
 }
 const pane=()=>$('#pane');
 function abrirAba(){const f={edicoes:pEdicoes,moderacao:pModeracao,estat:pEstat,jogos:pJogos,word:()=>pWord(),profs:pProfs,ajuda:pAjuda}[PABA]||pEdicoes;f()}
@@ -42,9 +44,9 @@ function ecraLogin(){
   try{try{await db.cl.auth.signOut({scope:'local'})}catch(_){}
    const r=await db.cl.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(r.error)throw r.error;
    if(r.data&&r.data.session){try{await db.cl.auth.setSession({access_token:r.data.session.access_token,refresh_token:r.data.session.refresh_token})}catch(_){}}
-   const ok=await eProfessor(r.data.session);if(ok===null)throw new Error('ligacao');if(!ok){try{await db.cl.auth.signOut({scope:'local'})}catch(_){}await db.cl.auth.signInAnonymously();throw new Error('nao-prof')}
+   const ok=await eProfessor(r.data.session);if(ok===null){await verificarServidor();throw new Error(SAUDE.ok?'ligacao':'servidor')}if(!ok){try{await db.cl.auth.signOut({scope:'local'})}catch(_){}await db.cl.auth.signInAnonymously();throw new Error('nao-prof')}
    prof=true;await carregarEdicoes();painelProf()}
-  catch(e){console.warn(e);m.className='msg err';m.textContent=e.message==='ligacao'?'Entraste, mas não foi possível confirmar a conta de professor. Envia ao Claude este código: '+DIAG:e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
+  catch(e){console.warn(e);m.className='msg err';m.innerHTML='';m.textContent=e.message==='servidor'?AJUDA_SERVIDOR:e.message==='ligacao'?'Entraste, mas não foi possível confirmar a conta de professor. Envia ao Claude este código: '+DIAG:e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
 }
 
 /* ======================= EDIÇÕES ======================= */
@@ -543,3 +545,15 @@ async function eProfessor(sess){
 
 function htmlNovidades(n){return `<section class="novid"><h2>Novidades <small>versão ${VERSAO}</small></h2>${NOVIDADES.slice(0,n||99).map(([v,d,l])=>`<h3>${v} <small>${d}</small></h3><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`).join('')}</section>`}
 function verNovidades(){abrirModal(`<div class="pp-form">${htmlNovidades()}<div class="acoes"><button class="btn" data-fechar>Fechar</button></div></div>`)}
+
+/* estado do servidor no painel: verde = tudo bem; vermelho = sessões recusadas (ver AJUDA_SERVIDOR) */
+async function mostrarSaude(abrir){
+ if(modo!=='online'){const b=$('#psaude');if(b){b.className='saude demo';b.title='Modo de demonstração'}return}
+ const b=$('#psaude');if(b){b.className='saude a';b.title='A verificar…'}
+ await verificarServidor();if(!b||!b.isConnected)return;
+ b.className='saude '+(SAUDE.ok?'ok':'mal');b.textContent=SAUDE.ok?'● Servidor OK':'● Servidor com problemas';b.title=SAUDE.ok?'O Supabase está a aceitar a sessão':'Clica para ver como resolver';
+ let f=$('#pfalha');if(!SAUDE.ok){if(!f){f=document.createElement('div');f.id='pfalha';f.className='pp-erro';$('.pp-tabs').before(f)}
+  f.innerHTML=`⚠️ ${esc(AJUDA_SERVIDOR)} <button class="btn sm" id="pfrep">Verificar outra vez</button> <small>(${esc(SAUDE.motivo+': '+(SAUDE.det||''))})</small>`;$('#pfrep').onclick=()=>mostrarSaude(true)}
+ else if(f)f.remove();
+ if(abrir&&SAUDE.ok)aviso('O servidor está a funcionar.');
+}

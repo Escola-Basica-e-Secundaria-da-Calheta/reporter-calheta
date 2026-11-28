@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.2.0';
+const VERSAO='2.2.1';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.2.1','28/11/2026',['A app deteta quando o Supabase deixa de aceitar as sessões (o erro «não autorizada» com a conta certa) e diz como resolver: reiniciar o projeto.','No painel, indicador do estado do servidor (verde/vermelho) com «Verificar outra vez».','Os leitores veem um aviso se as reações e os comentários estiverem em baixo.']],
  ['2.2.0','28/11/2026',['Novo jogo: xadrez «mate num lance». Cria-se no painel → Jogos (5 problemas prontos ou a tua posição em FEN), descarrega-se a imagem do tabuleiro para o Canva e joga-se online por cima do tabuleiro impresso.']],
  ['2.1.1','28/11/2026',['Diagnóstico no login: se a conta não for confirmada, aparece um código com o motivo para enviar.']],
  ['2.1.0','28/11/2026',['Corrigido: «Esta conta existe, mas não está autorizada» ao entrar no painel (a sessão nova não seguia no pedido).','Os ficheiros da app levam o número da versão, para o browser não usar cópias antigas.','Número da versão e lista de novidades no painel.']],
@@ -104,16 +105,29 @@ function supa(cl){
  };
 }
 
-let db=local,modo='demo',prof=false;
+let db=local,modo='demo',prof=false,SAUDE={ok:true};
+/* Verifica se o Supabase aceita a sessão deste browser. Quando falha, os pedidos com sessão chegam como anónimos
+   (erro 42501 «permission denied») e nada que precise de sessão funciona. Resolve-se a reiniciar o projeto. */
+async function verificarServidor(){
+ if(modo!=='online'||!db.cl)return SAUDE={ok:true};
+ try{const tok=(await db.cl.auth.getSession()).data.session?.access_token;if(!tok)return SAUDE={ok:true,semSessao:true};
+  const r=await fetch(CONFIG.supabaseUrl+'/rest/v1/rpc/estado_sessao',{method:'POST',headers:{apikey:CONFIG.supabaseKey,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:'{}'});
+  if(r.status===404)return SAUDE={ok:true,semFuncao:true};
+  if(!r.ok)return SAUDE={ok:false,motivo:'servidor',det:r.status+' '+(await r.text()).slice(0,100)};
+  const d=await r.json();return SAUDE=d.papel==='authenticated'&&d.uid?{ok:true,d}:{ok:false,motivo:'sessao',det:'papel='+d.papel}}
+ catch(e){return SAUDE={ok:false,motivo:'rede',det:e.message}}
+}
+const AJUDA_SERVIDOR='O Supabase não está a aceitar as sessões (é um problema do servidor, não da tua conta). Para resolver: supabase.com → projeto reporter-calheta → Settings → General → Restart project. Espera 1–2 minutos e volta a tentar.';
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.2.0');
+  await loadScript('lib/supabase.js?v=2.2.1');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
   db=supa(cl);modo='online';
   const u=(await cl.auth.getSession()).data.session?.user;
+  verificarServidor().catch(()=>{});
   if(u&&!u.is_anonymous){let ok=await cl.rpc('e_professor');if(ok.error){await sleep(600);ok=await cl.rpc('e_professor')}prof=ok.data===true}
  }catch(e){console.warn('Sem ligação ao Supabase',e);modo='erro';db=local}
 }
@@ -122,7 +136,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.2.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.2.1');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}
