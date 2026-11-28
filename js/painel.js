@@ -53,7 +53,7 @@ function ecraLogin(){
 function resumoZonas(e){const c={};(e.zonas||[]).forEach(z=>c[z.t]=(c[z.t]||0)+1);return Object.entries(c).map(([t,n])=>`${n} ${({artigo:n===1?'artigo':'artigos',sondagem:n===1?'sondagem':'sondagens',jogo:n===1?'jogo':'jogos',animacao:n===1?'animação':'animações',media:'áudio/vídeo'})[t]}`).join(' · ')||'sem zonas marcadas'}
 function pEdicoes(){
  const l=PEDS.slice().sort((a,b)=>b.n-a.n);
- pane().innerHTML=`<div class="pp-cab"><div><h2>Edições</h2><p class="nota">Carrega o PDF exportado do Canva (<b>PDF Padrão</b>, com o texto como texto). A app encontra os artigos, os títulos e os jogos; depois acertas as zonas e pões no ar.</p></div>
+ pane().innerHTML=`<div class="pp-cab"><div><h2>Edições</h2><p class="nota">Carrega o PDF exportado do Canva (<b>PDF Padrão</b>, com o texto como texto). Depois marcas as zonas à mão (artigos, sondagens, jogos, animações) e pões no ar. Os jogos criados no separador Jogos ligam-se sozinhos.</p></div>
  <button class="btn pri" id="nova">＋ Nova edição a partir do PDF</button><input type="file" id="fpdf" accept="application/pdf,.pdf" hidden></div>
  <div class="msg" id="em" role="status"></div>
  <div class="eds">${l.length?l.map(e=>`<article class="edc"><div class="edc-i"><b>N.º ${e.n}</b> <span class="est ${e.pub===false?'r':'a'}">${e.pub===false?'Rascunho':'No ar'}</span><div>${esc(e.titulo||'')}</div><div class="nota">${e.pags||'?'} páginas · ${resumoZonas(e)}</div></div>
@@ -79,7 +79,7 @@ async function novaEdicao(file){
   let usados=PEDS.map(e=>e.n);if(modo==='online'){try{usados=await db.numerosUsados()}catch(e){}}
   const sug=an.info.n&&!usados.includes(+an.info.n)?+an.info.n:Math.max(0,...usados)+1;
   const c={};an.zonas.forEach(z=>{const k=z.t==='jogo'?z.j:z.t;c[k]=(c[k]||0)+1});
-  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b> e encontrei <b>${c.artigo||0} artigos</b>${c.sudoku?`, <b>${c.sudoku} sudoku</b>`:''}${c.sopa?`, <b>${c.sopa} sopa de letras</b>`:''}${c.cruzadas?`, <b>${c.cruzadas} palavras cruzadas</b>`:''}.${an.nj?` Reconheci <b>${an.nj} ${an.nj===1?'jogo criado':'jogos criados'} na app</b>, já ligados.`:''} A seguir podes acertar tudo.</p>
+  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b>.${an.nj?` Reconheci <b>${an.nj} ${an.nj===1?'jogo criado':'jogos criados'} na app</b>, já ligados.`:''} A seguir marcas as zonas à mão.</p>
    <label for="nn">Número da edição</label><input class="campo" id="nn" type="number" min="1" value="${sug}" required><p class="nota">${usados.length?'Números já usados (incluindo a versão antiga): '+usados.sort((a,b)=>a-b).join(', '):''}</p>
    <label for="nt">Período</label><input class="campo" id="nt" value="${esc(an.info.titulo||'')}" placeholder="1.º período ${anoLetivo()}" list="nts"><datalist id="nts">${[1,2,3].map(i=>`<option value="${i}.º período ${anoLetivo()}">`).join('')}</datalist>
    <div class="acoes"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn pri">Criar e marcar zonas</button></div><p class="msg" role="status"></p></form>`);
@@ -132,7 +132,7 @@ async function analisarPDF(buf,prog){
  const ratio=P[0]?P[0].H/P[0].W:1.414;doc.destroy();
  const capa=P[0]?P[0].linhas.map(l=>l.s).join(' \n '):'';
  const info={n:(capa.match(/n\.?\s*[º°o]\s*(\d{1,3})\b/i)||[])[1],titulo:periodoDe(capa)||((capa.match(new RegExp(`((?:${MESES_RE})\\s*(?:de\\s*)?\\d{4})`,'i'))||[])[1]||'')};
- return {info,pags:P.length,ratio,zonas:detetarZonas(P),P,nj};
+ return {info,pags:P.length,ratio,zonas:P.flatMap(p=>(p.jogosImg||[]).map(z=>Object.assign(z,{id:slug(z.ti)+'-'+p.n}))),P,nj};
 }
 function estatTexto(P){
  const hist={},freq={};P.forEach(p=>{const vis=new Set();p.linhas.forEach(l=>{const k=Math.round(l.h*2)/2;hist[k]=(hist[k]||0)+l.s.length;const n=norm(l.s);if(!vis.has(n)){vis.add(n);freq[n]=(freq[n]||0)+1}})});
@@ -234,7 +234,7 @@ async function editorZonas(e){
  if(!e)return;
  const p=PP();p.innerHTML=`<div class="ez"><header class="ez-top"><button class="btn sm" id="ezv">← Edições</button><b>N.º ${e.n}</b><input class="campo ez-tit" id="ezt" value="${esc(e.titulo||'')}" aria-label="Período" placeholder="Período">
   <span class="ez-nav"><button class="btn sm ic" id="ezant" aria-label="Página anterior">‹</button><span id="ezpag">–</span><button class="btn sm ic" id="ezseg" aria-label="Página seguinte">›</button></span>
-  <button class="btn sm" id="ezdes" aria-pressed="false">＋ Desenhar zona</button><button class="btn sm" id="ezdet">🔍 Detetar nesta página</button>
+  <button class="btn sm" id="ezdes" aria-pressed="false">＋ Desenhar zona</button>
   <span class="ez-d"><a class="btn sm" href="#n${e.n}" target="_blank">Ver no jornal ↗</a><button class="btn sm pri" id="ezg">Guardar</button></span></header>
   <div class="ez-meio"><nav class="ez-mini" id="ezmini" aria-label="Páginas"></nav><div class="ez-palco" id="ezpalco"><div class="carrega"><span class="roda"></span>A abrir o PDF…</div></div><aside class="ez-lado" id="ezlado"></aside></div></div>`;
  EZ={e:JSON.parse(JSON.stringify(e)),orig:e,doc:null,pag:1,sel:null,sujo:false,P:{},desenhar:false,modoTb:false};
@@ -245,7 +245,7 @@ async function editorZonas(e){
  $('#ezt').oninput=()=>{EZ.e.titulo=$('#ezt').value;sujo()};
  $('#ezant').onclick=()=>irPag(EZ.pag-1);$('#ezseg').onclick=()=>irPag(EZ.pag+1);
  $('#ezdes').onclick=()=>{EZ.desenhar=!EZ.desenhar;EZ.modoTb=false;$('#ezdes').setAttribute('aria-pressed',String(EZ.desenhar));$('#ezdes').classList.toggle('ama',EZ.desenhar);$('#ezpalco').classList.toggle('desenhar',EZ.desenhar)};
- $('#ezdet').onclick=detetarPagina;$('#ezg').onclick=guardarEZ;
+$('#ezg').onclick=guardarEZ;
  window.onbeforeunload=()=>EZ&&EZ.sujo?'':undefined;
  miniaturas();irPag(1);
 }
@@ -297,7 +297,7 @@ function ligarRato(){
  pg.onpointerup=()=>{if(!op)return;
   if(op.tipo==='novo'){op.el.remove();if(op.r&&op.r[2]>.015&&op.r[3]>.01){const r=op.r.map(v=>Math.round(v*10000)/10000);
     if(EZ.modoTb&&EZ.sel){EZ.sel.tb=r;EZ.modoTb=false;$('#ezpalco').classList.remove('desenhar');sujo()}
-    else{const ti='Zona '+(EZ.e.zonas.length+1);const z={id:novoId('zona'),p:EZ.pag,r,t:'artigo',ti:''};EZ.e.zonas.push(z);EZ.sel=z;EZ.desenhar=false;$('#ezdes').setAttribute('aria-pressed','false');$('#ezdes').classList.remove('ama');$('#ezpalco').classList.remove('desenhar');sujo();contarMini()}}
+    else{const ti='Zona '+(EZ.e.zonas.length+1);const z={id:novoId('zona'),p:EZ.pag,r,t:'artigo',ti:''};EZ.e.zonas.push(z);preencherDoPDF(z);EZ.sel=z;EZ.desenhar=false;$('#ezdes').setAttribute('aria-pressed','false');$('#ezdes').classList.remove('ama');$('#ezpalco').classList.remove('desenhar');sujo();contarMini()}}
    desenharZonasEd();ladoEd()}
   else if(op.mexeu){sujo();desenharZonasEd()}
   op=null};
@@ -320,7 +320,7 @@ function ladoEd(){
  const L=$('#ezlado');const z=EZ.sel;
  if(!z){const zs=EZ.e.zonas.filter(q=>q.p===EZ.pag);
   L.innerHTML=`<h3>Página ${EZ.pag}</h3>${zs.length?`<ul class="ezlista">${zs.map(q=>`<li><button data-sel="${esc(q.id)}">${ICONE[q.t]} ${esc(q.ti||q.q||TIPOS_ZONA[q.t])}</button></li>`).join('')}</ul>`:'<p class="nota">Não há zonas nesta página.</p>'}
-  <div class="dica"><b>Como funciona</b><ul><li>Clica numa zona para a escolher; arrasta para a mudar de sítio e puxa os cantos para a ajustar.</li><li><b>＋ Desenhar zona</b>: arrasta sobre a página para marcar um artigo, uma sondagem, um jogo, um título para animar ou um áudio/vídeo.</li><li>Nos jogos, a zona tem de ficar <b>exatamente</b> por cima da grelha impressa.</li><li>No fim, <b>Guardar</b>.</li></ul></div>`;
+  <div class="dica"><b>Como funciona</b><ul><li>Clica numa zona para a escolher; arrasta para a mudar de sítio e puxa os cantos para a ajustar.</li><li><b>＋ Desenhar zona</b>: arrasta sobre a página (o título e o texto vêm do PDF) para marcar um artigo, uma sondagem, um jogo, um título para animar ou um áudio/vídeo.</li><li>Nos jogos, a zona tem de ficar <b>exatamente</b> por cima da grelha impressa.</li><li>No fim, <b>Guardar</b>.</li></ul></div>`;
   L.onclick=ev=>{const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
  const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
  let h=`<div class="ezl-top"><h3>${ICONE[z.t]} ${TIPOS_ZONA[z.t]}</h3><button class="btn sm ic" data-acao="fechar" aria-label="Fechar">✕</button></div>
@@ -464,7 +464,7 @@ function pAjuda(){
  <li><b>Fazer o jornal no Canva</b>, como sempre (já não é preciso pôr códigos QR).</li>
  <li><b>Exportar em PDF Padrão</b> (Partilhar → Transferir → PDF Padrão). Assim o texto continua a ser texto e a app encontra os títulos e os jogos.</li>
  <li><b>Edições → Nova edição a partir do PDF</b>. Confirma o número e o período. A edição fica em <b>rascunho</b>.</li>
- <li><b>Marcar zonas</b>: a app já propõe os artigos e os jogos. Corrige o que for preciso:
+ <li><b>Marcar zonas</b> à mão: <b>＋ Desenhar zona</b> e arrastar sobre a página (o título e o texto vêm do PDF). Tipos:
   <ul><li><b>Artigo</b>: comentários (moderados), emojis, partilha, texto para ouvir, mais fotos, áudio da entrevista e vídeo do YouTube.</li>
   <li><b>Sondagem / pergunta</b>: «abre o jornal online e vota aqui». Com opções, aberta, ou as duas.</li>
   <li><b>Jogo</b>: sudoku ou sopa de letras, jogados por cima da grelha impressa. Ajusta a zona à grelha e carrega em <b>Ler da página</b>.</li>
@@ -556,4 +556,15 @@ async function mostrarSaude(abrir){
   f.innerHTML=`⚠️ ${esc(AJUDA_SERVIDOR)} <button class="btn sm" id="pfrep">Verificar outra vez</button> <small>(${esc(SAUDE.motivo+': '+(SAUDE.det||''))})</small>`;$('#pfrep').onclick=()=>mostrarSaude(true)}
  else if(f)f.remove();
  if(abrir&&SAUDE.ok)aviso('O servidor está a funcionar.');
+}
+
+/* Ao desenhar uma zona à mão: o título (a letra maior lá dentro) e o texto vêm do PDF; o professor corrige o que quiser */
+async function preencherDoPDF(z){
+ try{const p=await dadosPagina(z.p),[x,y,w,h]=z.r,X=x*p.W,Y=y*p.H,X2=X+w*p.W,Y2=Y+h*p.H;
+  const L=p.linhas.filter(l=>{const cx=(l.x0+l.x1)/2,cy=l.y-l.h/2;return cx>=X&&cx<=X2&&cy>=Y&&cy<=Y2});if(!L.length)return;
+  const hmax=Math.max(...L.map(l=>l.h)),tit=L.filter(l=>l.h>=hmax*.9),corpo=L.filter(l=>l.h<hmax*.9);
+  if(!z.ti){z.ti=tit.map(l=>l.s).join(' ').replace(/\s+/g,' ').trim().slice(0,160);const id=novoId(z.ti||'zona');z.id=id}
+  if(!z.tx&&corpo.length)z.tx=juntarTexto(corpo);
+  if(!z.tb&&tit.length){const b=[Math.min(...tit.map(l=>l.x0)),Math.min(...tit.map(l=>l.y-l.h*.95)),Math.max(...tit.map(l=>l.x1)),Math.max(...tit.map(l=>l.y+l.h*.25))];z.tb=[b[0]/p.W,b[1]/p.H,(b[2]-b[0])/p.W,(b[3]-b[1])/p.H].map(v=>Math.round(v*10000)/10000)}
+  if(EZ.sel===z){desenharZonasEd();ladoEd()}}catch(e){console.warn(e)}
 }
