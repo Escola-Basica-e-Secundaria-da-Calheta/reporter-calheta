@@ -1,6 +1,12 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.0.0';
+const VERSAO='2.1.0';
+/* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
+const NOVIDADES=[
+ ['2.1.0','28/11/2026',['Corrigido: «Esta conta existe, mas não está autorizada» ao entrar no painel (a sessão nova não seguia no pedido).','Os ficheiros da app levam o número da versão, para o browser não usar cópias antigas.','Número da versão e lista de novidades no painel.']],
+ ['2.0.1','28/11/2026',['Jogos criados na app: sudoku, sopa de letras e palavras cruzadas, com imagem para o Canva e reconhecimento automático no PDF.','Palavras cruzadas jogáveis online.','A 2.0 passa para o endereço principal; a 1.6.5 fica em /v1/ (os QR antigos continuam a funcionar).']],
+ ['2.0.0','28/11/2026',['Jornal online em folhear a partir do PDF, com zonas: artigos (comentários, emojis, partilha, galeria, áudio/vídeo), sondagens, jogos, animações.']]
+];
 const CONFIG={
  supabaseUrl:'https://pjnuoykywyvnzgwrsftq.supabase.co',
  supabaseKey:'sb_publishable_X2ddhD0IPo78DG6rmNAIig_FtEKcpLR',
@@ -100,7 +106,7 @@ let db=local,modo='demo',prof=false;
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js');
+  await loadScript('lib/supabase.js?v=2.1.0');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -114,7 +120,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.1.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}

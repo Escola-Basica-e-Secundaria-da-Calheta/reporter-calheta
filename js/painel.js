@@ -8,13 +8,14 @@ async function painelProf(){
  if(!prof)return ecraLogin();
  try{PEDS=(await db.edicoes()).filter(e=>!e.exemplo)}catch(e){console.warn(e);PEDS=[]}
  const N=[['edicoes','📰 Edições'],['moderacao','💬 Moderação'],['estat','📊 Estatísticas'],['jogos','🧩 Jogos'],['word','🖼 Fotos do Word'],['profs','👩‍🏫 Professores'],['ajuda','❓ Ajuda']];
- p.innerHTML=`<header class="pp-top"><a class="logo" href="#">Repórter da Calheta</a><span class="pp-et">Painel do professor</span><span class="pp-v">Participa ${VERSAO}${modo!=='online'?' · demonstração':''}</span>
+ p.innerHTML=`<header class="pp-top"><a class="logo" href="#">Repórter da Calheta</a><span class="pp-et">Painel do professor</span><button class="pp-v lnkv" id="pver" title="Ver as novidades">Participa ${VERSAO}${modo!=='online'?' · demonstração':''}</button>
   <span class="pp-d"><a class="btn sm" href="#">Ver o jornal</a><button class="btn sm" id="psair">Terminar sessão</button></span></header>
   <nav class="pp-tabs" role="tablist">${N.map(([k,t])=>`<button role="tab" data-aba="${k}" aria-selected="${PABA===k}" class="${PABA===k?'on':''}">${t}<span class="pp-n" data-n="${k}"></span></button>`).join('')}</nav>
   ${modo==='erro'?'<p class="pp-erro">⚠️ Sem ligação ao Supabase: o que fizeres agora fica só neste browser (modo de demonstração). Verifica a internet e recarrega a página.</p>':''}<section class="pp-corpo" id="pane"></section>`;
  $('.pp-tabs').onclick=ev=>{const b=ev.target.closest('[data-aba]');if(!b)return;PABA=b.dataset.aba;LS.set('p2-aba',PABA);$$('.pp-tabs button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',String(x===b))});abrirAba()};
  $('#psair').onclick=async()=>{if(modo==='online'){try{await db.cl.auth.signOut();await db.cl.auth.signInAnonymously()}catch(e){}}else LS.set('p2-prof-demo',false);prof=false;painelProf()};
  abrirAba();contarPendentes();
+ const pv=$('#pver');if(pv)pv.onclick=verNovidades;
 }
 const pane=()=>$('#pane');
 function abrirAba(){const f={edicoes:pEdicoes,moderacao:pModeracao,estat:pEstat,jogos:pJogos,word:()=>pWord(),profs:pProfs,ajuda:pAjuda}[PABA]||pEdicoes;f()}
@@ -22,7 +23,7 @@ async function contarPendentes(){try{const ns=PEDS.map(e=>e.n);const l=(await db
 
 /* ---------- entrar ---------- */
 function ecraLogin(){
- PP().innerHTML=`<header class="pp-top"><a class="logo" href="#">Repórter da Calheta</a><span class="pp-v">Participa ${VERSAO}</span></header>
+ PP().innerHTML=`<header class="pp-top"><a class="logo" href="#">Repórter da Calheta</a><button class="pp-v lnkv" onclick="verNovidades()">Participa ${VERSAO}</button></header>
  <div class="login"><form class="lcard" id="lf"><span class="etq">Painel do professor</span><h1>Bem-vindo<br>à redação</h1><p class="nota">Entra com a conta de professor do jornal.</p>
  ${modo==='online'?`<label for="le">Email</label><input class="campo" id="le" type="email" autocomplete="username" required><label for="lp">Palavra-passe</label>`:`<p class="aviso-demo">Modo de demonstração: a palavra-passe é <b>${CONFIG.pinDemo}</b>.</p><label for="lp">Palavra-passe</label>`}
  <div class="pw"><input class="campo" id="lp" type="password" autocomplete="current-password" required><button type="button" class="mostrar" id="lmostrar">Mostrar</button></div>
@@ -38,8 +39,10 @@ function ecraLogin(){
  const esq=$('#lesq');if(esq)esq.onclick=async()=>{const em=$('#le').value.trim();if(!em){m.className='msg err';m.textContent='Escreve primeiro o teu email.';return}try{await db.cl.auth.resetPasswordForEmail(em,{redirectTo:CONFIG.base+'#painel'});m.className='msg ok';m.textContent='Enviámos um email com a ligação para mudar a palavra-passe.'}catch(e){m.className='msg err';m.textContent='Não foi possível enviar o email.'}};
  $('#lf').onsubmit=async ev=>{ev.preventDefault();const bt=ev.target.querySelector('.grande');bt.disabled=true;m.className='msg';m.textContent='A entrar…';
   if(modo!=='online'){if($('#lp').value.trim().toLowerCase()===CONFIG.pinDemo){LS.set('p2-prof-demo',true);prof=true;return painelProf()}m.className='msg err';m.textContent='Palavra-passe errada.';bt.disabled=false;return}
-  try{const r=await db.cl.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(r.error)throw r.error;
-   const ok=await eProfessor(r.data.session);if(ok===null)throw new Error('ligacao');if(!ok){await db.cl.auth.signOut();await db.cl.auth.signInAnonymously();throw new Error('nao-prof')}
+  try{try{await db.cl.auth.signOut({scope:'local'})}catch(_){}
+   const r=await db.cl.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(r.error)throw r.error;
+   if(r.data&&r.data.session){try{await db.cl.auth.setSession({access_token:r.data.session.access_token,refresh_token:r.data.session.refresh_token})}catch(_){}}
+   const ok=await eProfessor(r.data.session);if(ok===null)throw new Error('ligacao');if(!ok){try{await db.cl.auth.signOut({scope:'local'})}catch(_){}await db.cl.auth.signInAnonymously();throw new Error('nao-prof')}
    prof=true;await carregarEdicoes();painelProf()}
   catch(e){console.warn(e);m.className='msg err';m.textContent=e.message==='ligacao'?'Entraste, mas não foi possível confirmar a conta de professor. Tenta outra vez daqui a uns segundos.':e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
 }
@@ -455,7 +458,7 @@ async function pProfs(){
 
 /* ======================= AJUDA ======================= */
 function pAjuda(){
- pane().innerHTML=`<div class="ajuda"><h2>Como fazer uma edição online</h2><ol class="passos">
+ pane().innerHTML=`<div class="ajuda">${htmlNovidades(2)}<h2>Como fazer uma edição online</h2><ol class="passos">
  <li><b>Fazer o jornal no Canva</b>, como sempre (já não é preciso pôr códigos QR).</li>
  <li><b>Exportar em PDF Padrão</b> (Partilhar → Transferir → PDF Padrão). Assim o texto continua a ser texto e a app encontra os títulos e os jogos.</li>
  <li><b>Edições → Nova edição a partir do PDF</b>. Confirma o número e o período. A edição fica em <b>rascunho</b>.</li>
@@ -525,3 +528,6 @@ async function eProfessor(sess){
   await sleep(600)}
  return null;
 }
+
+function htmlNovidades(n){return `<section class="novid"><h2>Novidades <small>versão ${VERSAO}</small></h2>${NOVIDADES.slice(0,n||99).map(([v,d,l])=>`<h3>${v} <small>${d}</small></h3><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`).join('')}</section>`}
+function verNovidades(){abrirModal(`<div class="pp-form">${htmlNovidades()}<div class="acoes"><button class="btn" data-fechar>Fechar</button></div></div>`)}

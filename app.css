@@ -344,3 +344,4 @@ body.no-painel{overflow:auto}
 .cc{border:0;background:transparent;padding:0;font-family:"Caveat",cursive;font-weight:700;color:#1a4fb0;font-size:clamp(14px,4.2vw,34px);display:grid;place-items:center;cursor:pointer}
 .cc.vz{pointer-events:none}.cc.pal{background:rgba(31,95,191,.12)}.cc.sel{background:rgba(255,216,77,.6)}.cc.errada{color:var(--verm)}
 .pista{background:#f5f2ea;border-radius:10px;padding:10px 12px;font-weight:600;margin-bottom:8px}.cru-in{position:absolute;opacity:0;width:1px;height:1px;left:0;top:0}
+.lnkv{border:0;background:none;cursor:pointer;text-decoration:underline dotted;padding:0}.novid{background:#faf8f3;border-radius:14px;padding:4px 16px 8px;margin-bottom:18px}.novid h3 small,.novid h2 small{color:var(--cinza);font-weight:600;font-size:.8em}

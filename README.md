@@ -34,7 +34,7 @@ No topo do script em `index.html`, em `CONFIG`: `supabaseUrl`, `supabaseKey` (ch
 ## Avisos no telemóvel
 A função `supabase/functions/avisar` (Edge Function) envia os avisos. Precisa das chaves VAPID: a pública em `CONFIG.vapid` e em `segredos` (`vapid_publica`), a privada só em `segredos` (`vapid_privada`). Ver o fim de `v13.sql`.
 
-## Participa 2.0 (na raiz) — jornal online em folhear
+## Participa 2.1.0 (na raiz) — jornal online em folhear
 A v1.6 passou para `v1/` (as ligações antigas `#e<N>…`, `#redacao`, `#caca-…` seguem para lá automaticamente).
 Desde novembro de 2026 (os telemóveis deixam de se usar na escola), o jornal passa a ler-se online como uma revista: a raiz (https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/v2/). A versão 1.6 continua na raiz até a 2.0 a substituir.
 - **Leitor**: o PDF exportado do Canva em folhear (pdf.js + StPageFlip, em `lib/`), página dupla no computador e uma página no telemóvel, ecrã inteiro, ampliar (botões, duplo toque, beliscar), grelha de páginas, setas do teclado, partilhar, descarregar o PDF.

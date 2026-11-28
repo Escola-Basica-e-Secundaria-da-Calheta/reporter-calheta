@@ -233,7 +233,7 @@ function menuMais(btn){
  m.innerHTML=`<button data-m="modo">${DUPLA?'📄 Ver uma página de cada vez':'📖 Ver em página dupla'}</button>
  <button data-m="primeira">⏮ Ir para a primeira página</button><button data-m="ultima">⏭ Ir para a última página</button>
  <button data-m="pdf">⬇️ Descarregar o PDF</button><button data-m="arquivo">🗂 Todas as edições</button>
- <button data-m="acess">♿ Acessibilidade</button><button data-m="painel">🔐 Painel do professor</button>`;
+ <button data-m="acess">♿ Acessibilidade</button><button data-m="painel">🔐 Painel do professor</button><p class="nota" style="margin:6px 14px">Participa ${VERSAO}</p>`;
  m.hidden=false;
  m.onclick=async ev=>{const b=ev.target.closest('[data-m]');if(!b)return;m.hidden=true;const a=b.dataset.m;
   if(a==='modo'){MODO_PAG=DUPLA?'unica':'dupla';LS.set('p2-modo',MODO_PAG);montarLivro()}
