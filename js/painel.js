@@ -7,7 +7,7 @@ async function painelProf(){
  const p=PP();p.hidden=false;document.body.classList.add('no-painel');
  if(!prof)return ecraLogin();
  try{PEDS=(await db.edicoes()).filter(e=>!e.exemplo)}catch(e){console.warn(e);PEDS=[]}
- const N=[['edicoes','📰 Edições'],['moderacao','💬 Moderação'],['estat','📊 Estatísticas'],['word','🖼 Fotos do Word'],['profs','👩‍🏫 Professores'],['ajuda','❓ Ajuda']];
+ const N=[['edicoes','📰 Edições'],['moderacao','💬 Moderação'],['estat','📊 Estatísticas'],['jogos','🧩 Jogos'],['word','🖼 Fotos do Word'],['profs','👩‍🏫 Professores'],['ajuda','❓ Ajuda']];
  p.innerHTML=`<header class="pp-top"><a class="logo" href="#">Repórter da Calheta</a><span class="pp-et">Painel do professor</span><span class="pp-v">Participa ${VERSAO}${modo!=='online'?' · demonstração':''}</span>
   <span class="pp-d"><a class="btn sm" href="#">Ver o jornal</a><button class="btn sm" id="psair">Terminar sessão</button></span></header>
   <nav class="pp-tabs" role="tablist">${N.map(([k,t])=>`<button role="tab" data-aba="${k}" aria-selected="${PABA===k}" class="${PABA===k?'on':''}">${t}<span class="pp-n" data-n="${k}"></span></button>`).join('')}</nav>
@@ -17,7 +17,7 @@ async function painelProf(){
  abrirAba();contarPendentes();
 }
 const pane=()=>$('#pane');
-function abrirAba(){const f={edicoes:pEdicoes,moderacao:pModeracao,estat:pEstat,word:()=>pWord(),profs:pProfs,ajuda:pAjuda}[PABA]||pEdicoes;f()}
+function abrirAba(){const f={edicoes:pEdicoes,moderacao:pModeracao,estat:pEstat,jogos:pJogos,word:()=>pWord(),profs:pProfs,ajuda:pAjuda}[PABA]||pEdicoes;f()}
 async function contarPendentes(){try{const ns=PEDS.map(e=>e.n);const l=(await db.comentarios({estados:['pendente','retido']})).filter(c=>ns.includes(c.ed));const el=$('[data-n="moderacao"]');if(el)el.textContent=l.length?l.length:''}catch(e){}}
 
 /* ---------- entrar ---------- */
@@ -74,7 +74,7 @@ async function novaEdicao(file){
   let usados=PEDS.map(e=>e.n);if(modo==='online'){try{usados=await db.numerosUsados()}catch(e){}}
   const sug=an.info.n&&!usados.includes(+an.info.n)?+an.info.n:Math.max(0,...usados)+1;
   const c={};an.zonas.forEach(z=>{const k=z.t==='jogo'?z.j:z.t;c[k]=(c[k]||0)+1});
-  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b> e encontrei <b>${c.artigo||0} artigos</b>${c.sudoku?`, <b>${c.sudoku} sudoku</b>`:''}${c.sopa?`, <b>${c.sopa} sopa de letras</b>`:''}. A seguir podes acertar tudo.</p>
+  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b> e encontrei <b>${c.artigo||0} artigos</b>${c.sudoku?`, <b>${c.sudoku} sudoku</b>`:''}${c.sopa?`, <b>${c.sopa} sopa de letras</b>`:''}${c.cruzadas?`, <b>${c.cruzadas} palavras cruzadas</b>`:''}.${an.nj?` Reconheci <b>${an.nj} ${an.nj===1?'jogo criado':'jogos criados'} na app</b>, já ligados.`:''} A seguir podes acertar tudo.</p>
    <label for="nn">Número da edição</label><input class="campo" id="nn" type="number" min="1" value="${sug}" required><p class="nota">${usados.length?'Números já usados (incluindo a versão antiga): '+usados.sort((a,b)=>a-b).join(', '):''}</p>
    <label for="nt">Período</label><input class="campo" id="nt" value="${esc(an.info.titulo||'')}" placeholder="1.º período ${anoLetivo()}" list="nts"><datalist id="nts">${[1,2,3].map(i=>`<option value="${i}.º período ${anoLetivo()}">`).join('')}</datalist>
    <div class="acoes"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn pri">Criar e marcar zonas</button></div><p class="msg" role="status"></p></form>`);
@@ -83,7 +83,7 @@ async function novaEdicao(file){
    bt.disabled=true;mm.className='msg';mm.textContent='A enviar o PDF ('+(file.size/1048576).toFixed(1).replace('.',',')+' MB)…';
    try{const url=await db.subir(new Blob([buf],{type:'application/pdf'}),'pdf');
     const e={v:2,n,titulo:md.querySelector('#nt').value.trim(),pub:false,pdf:url,pags:an.pags,ratio:an.ratio,criada:new Date().toISOString(),zonas:an.zonas};
-    await db.guardarEdicao(e);PEDS.push(e);await carregarEdicoes();fecharModal(md);editorZonas(e)}
+    await db.guardarEdicao(e);PEDS.push(e);try{const ids=e.zonas.filter(z=>z.jogo).map(z=>z.jogo);if(ids.length){const js=await lerJogos();js.forEach(j=>{if(ids.includes(j.id))j.ed=n});await gravarJogos(js)}}catch(er){console.warn(er)}await carregarEdicoes();fecharModal(md);editorZonas(e)}
    catch(err){console.warn(err);mm.className='msg err';mm.textContent='Não foi possível guardar: '+(err.message||err);bt.disabled=false}};
   m.textContent='';
  }catch(err){console.warn(err);m.className='msg err';m.textContent='Não foi possível ler este PDF. Exporta do Canva em «PDF Padrão» e tenta outra vez.'}
@@ -123,10 +123,11 @@ async function lerPagina(doc,i,lib){
 async function analisarPDF(buf,prog){
  const lib=await pdfLib(),doc=await lib.getDocument({data:buf}).promise,P=[];
  for(let i=1;i<=doc.numPages;i++){if(prog)prog(i,doc.numPages);P.push(await lerPagina(doc,i,lib))}
+ let nj=0;try{nj=await encontrarJogosImg(doc,P,(await lerJogos()).filter(j=>!j.ed))}catch(e){console.warn(e)}
  const ratio=P[0]?P[0].H/P[0].W:1.414;doc.destroy();
  const capa=P[0]?P[0].linhas.map(l=>l.s).join(' \n '):'';
  const info={n:(capa.match(/n\.?\s*[º°o]\s*(\d{1,3})\b/i)||[])[1],titulo:periodoDe(capa)||((capa.match(new RegExp(`((?:${MESES_RE})\\s*(?:de\\s*)?\\d{4})`,'i'))||[])[1]||'')};
- return {info,pags:P.length,ratio,zonas:detetarZonas(P),P};
+ return {info,pags:P.length,ratio,zonas:detetarZonas(P),P,nj};
 }
 function estatTexto(P){
  const hist={},freq={};P.forEach(p=>{const vis=new Set();p.linhas.forEach(l=>{const k=Math.round(l.h*2)/2;hist[k]=(hist[k]||0)+l.s.length;const n=norm(l.s);if(!vis.has(n)){vis.add(n);freq[n]=(freq[n]||0)+1}})});
@@ -150,7 +151,7 @@ function detetarZonas(P,soPag){
    tits.push({s:l.s,h:l.h,y:l.y,b:[l.x0,l.y-l.h*.95,l.x1,l.y+l.h*.25],lin:Ls.indexOf(l)})}}
   for(let k=tits.length-1;k>=0;k--){const t=tits[k];if(/rep[óo]rter da calheta/i.test(t.s)){tits.splice(k,1);continue}
    const j=jogos.find(j=>{const jt=j.r[1]*H,jx0=j.r[0]*W,jx1=(j.r[0]+j.r[2])*W;return jt>t.b[3]-2&&jt-t.b[3]<H*.12&&jx1>t.b[0]&&jx0<t.b[2]+W*.4});
-   if(j){if(j.ti==='Sudoku'||j.ti==='Sopa de letras')j.ti=t.s;tits.splice(k,1)}}
+   if(j){if(!j.jogo&&(j.ti==='Sudoku'||j.ti==='Sopa de letras'))j.ti=t.s;tits.splice(k,1)}}
   if(!tits.length)continue;
   /* colunas: títulos lado a lado dividem a página; títulos empilhados usam a largura toda */
   tits.forEach(t=>{t.top=t.b[1];t.cx=(t.b[0]+t.b[2])/2;t.col=[0,W]});
@@ -185,9 +186,9 @@ function juntarTexto(L){let out='',prev=null;for(const l of L){if(prev){const ga
 /* jogos: sudoku (dígitos numa grelha 9×9) e sopa de letras (letras maiúsculas em grelha) */
 function agrupar(vals,tol){const s=vals.slice().sort((a,b)=>a-b),g=[];for(const v of s){const u=g[g.length-1];if(u&&v-u.m<=tol){u.v.push(v);u.m=u.v.reduce((a,b)=>a+b,0)/u.v.length}else g.push({v:[v],m:v})}return g.map(x=>x.m)}
 function detetarJogos(p,P){
- const out=[],W=p.W,H=p.H;
+ const out=(p.jogosImg||[]).slice(),W=p.W,H=p.H;const temImg=(x,y)=>out.some(j=>x>=j.r[0]*W&&x<=(j.r[0]+j.r[2])*W&&y>=j.r[1]*H&&y<=(j.r[1]+j.r[3])*H);
  /* sudoku */
- let dig=p.ch.filter(c=>c.solo&&/[1-9]/.test(c.c));
+ let dig=p.ch.filter(c=>c.solo&&/[1-9]/.test(c.c)&&!temImg(c.x,c.y));
  if(dig.length>=17){
   const hm=dig.map(d=>d.h).sort((a,b)=>a-b)[Math.floor(dig.length/2)];
   for(let k=0;k<3;k++)dig=dig.filter(d=>(dig.some(o=>o!==d&&Math.abs(o.y-d.y)<hm*.5)||dig.some(o=>o!==d&&Math.abs(o.x-d.x)<hm*.5))&&dig.some(o=>o!==d&&Math.hypot(o.x-d.x,o.y-d.y)<hm*6));
@@ -200,7 +201,7 @@ function detetarJogos(p,P){
      out.push({p:p.n,t:'jogo',j:'sudoku',ti:'Sudoku',r:[gx/W,gy/H,cw*9/W,chh*9/H].map(v=>Math.round(v*10000)/10000),g:{d:g.join(''),area:[0,0,1,1]},auto:true})}}}
  }
  /* sopa de letras */
- const let_=p.ch.filter(c=>/[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(c.c));
+ const let_=p.ch.filter(c=>/[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(c.c)&&!temImg(c.x,c.y));
  if(let_.length>=49){
   const hm=let_.map(d=>d.h).sort((a,b)=>a-b)[Math.floor(let_.length/2)];
   const rows=agrupar(let_.map(c=>c.y),hm*.35).map(y=>({y,c:let_.filter(c=>Math.abs(c.y-y)<hm*.35).sort((a,b)=>a.x-b.x)})).filter(r=>r.c.length>=6);
@@ -232,6 +233,7 @@ async function editorZonas(e){
   <span class="ez-d"><a class="btn sm" href="#n${e.n}" target="_blank">Ver no jornal ↗</a><button class="btn sm pri" id="ezg">Guardar</button></span></header>
   <div class="ez-meio"><nav class="ez-mini" id="ezmini" aria-label="Páginas"></nav><div class="ez-palco" id="ezpalco"><div class="carrega"><span class="roda"></span>A abrir o PDF…</div></div><aside class="ez-lado" id="ezlado"></aside></div></div>`;
  EZ={e:JSON.parse(JSON.stringify(e)),orig:e,doc:null,pag:1,sel:null,sujo:false,P:{},desenhar:false,modoTb:false};
+ try{EZ.jogos=await lerJogos()}catch(er){EZ.jogos=[]}
  const lib=await pdfLib();
  try{EZ.doc=await lib.getDocument({url:await urlMedia(e.pdf)}).promise}catch(err){$('#ezpalco').innerHTML='<p class="msg err">Não foi possível abrir o PDF desta edição.</p>';return}
  $('#ezv').onclick=()=>{if(EZ.sujo&&!$('#ezv').dataset.ok){$('#ezv').dataset.ok=1;$('#ezv').textContent='Sair sem guardar?';return}EZ=null;painelProf()};
@@ -333,13 +335,16 @@ function ladoEd(){
   <label>Opções <small>(uma por linha; deixa vazio para só pergunta aberta)</small></label><textarea class="campo" rows="5" data-k="o">${esc((z.o||[]).join('\n'))}</textarea>
   <label class="chk"><input type="checkbox" data-k="aberta" ${z.aberta?'checked':''}> Pergunta aberta: os leitores escrevem respostas (com moderação)</label>`;
  if(z.t==='jogo'){const g=z.g||{};
-  h+=`<label>Jogo</label><select class="campo" data-k="j">${opt([['sudoku','Sudoku'],['sopa','Sopa de letras']],z.j||'sudoku')}</select><label>Nome</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
-  if((z.j||'sudoku')==='sudoku'){const d=(g.d||'').padEnd(81,'0');const sol=resolverSudoku(d.replace(/[^0-9]/g,'0'));
+  h+=`<label>Jogo</label><select class="campo" data-k="j">${opt([['sudoku','Sudoku'],['sopa','Sopa de letras'],['cruzadas','Palavras cruzadas']],z.j||'sudoku')}</select>
+  <label>Jogo criado na app</label><select class="campo" data-k="jogo"><option value="">— nenhum (ler da página) —</option>${(EZ.jogos||[]).filter(j=>j.tipo===(z.j||'sudoku')).map(j=>`<option value="${j.id}"${z.jogo===j.id?' selected':''}>${esc(j.nome||j.tipo)}${j.ed?' (n.º '+j.ed+')':''}</option>`).join('')}</select>${z.jogo?'<p class="msg ok">✓ Ligado a um jogo criado na app: as respostas já estão certas.</p>':''}<label>Nome</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
+  if(z.jogo){}
+  else if(z.j==='cruzadas')h+='<p class="nota">As palavras cruzadas só funcionam online se forem criadas no separador <b>Jogos</b>.</p>';
+  else if((z.j||'sudoku')==='sudoku'){const d=(g.d||'').padEnd(81,'0');const sol=resolverSudoku(d.replace(/[^0-9]/g,'0'));
    h+=`<label>Números impressos <small>(9 linhas; ponto = casa vazia)</small></label><textarea class="campo mono" rows="9" data-k="gd">${Array.from({length:9},(_,r)=>d.slice(r*9,r*9+9).replace(/0/g,'.')).join('\n')}</textarea>
    <p class="msg ${sol?'ok':'err'}">${sol?'✓ O sudoku tem solução.':'✗ Assim o sudoku não tem solução: confirma os números.'}</p>`}
   else h+=`<label>Letras da grelha <small>(uma linha por fila)</small></label><textarea class="campo mono" rows="8" data-k="gl">${esc((g.l||[]).join('\n'))}</textarea>
    <label>Palavras a encontrar <small>(uma por linha)</small></label><textarea class="campo" rows="5" data-k="gw">${esc((g.w||[]).join('\n'))}</textarea>${(g.w||[]).filter(w=>!naGrelha(g.l||[],norm(w).toUpperCase().replace(/[^A-Z]/g,''))).length?'<p class="msg err">Há palavras que não estão na grelha.</p>':''}`;
-  h+=`<div class="acoes"><button class="btn sm" data-acao="lergrelha">🔍 Ler da página</button><button class="btn sm" data-acao="testar">▶ Experimentar</button></div><p class="nota">Ajusta a zona para ficar exatamente sobre a grelha (dos cantos de fora) e depois carrega em <b>Ler da página</b>.</p>`}
+  if(!z.jogo&&z.j!=='cruzadas')h+=`<div class="acoes"><button class="btn sm" data-acao="lergrelha">🔍 Ler da página</button><button class="btn sm" data-acao="testar">▶ Experimentar</button></div><p class="nota">Ajusta a zona para ficar exatamente sobre a grelha (dos cantos de fora) e depois carrega em <b>Ler da página</b>.</p>`}
  if(z.t==='animacao')h+=`<label>Animação</label><select class="campo" data-k="a">${opt(ANIMS,z.a||'surgir')}</select><div class="acoes"><button class="btn sm" data-acao="prever">▶ Pré-visualizar</button></div><p class="nota">A zona marcada ganha movimento quando a página aparece (no jornal online; o papel fica igual).</p>`;
  h+=`<p class="nota ezid">Ligação: <code>#n${EZ.e.n}/p${z.p}/${esc(z.id)}</code></p><div class="acoes"><button class="btn sm perigo" data-acao="apagar">Apagar zona</button></div>`;
  L.innerHTML=h;
@@ -355,6 +360,7 @@ function ladoEd(){
   if(k==='t'){z.t=el.value;if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
   if(k==='anim'||k==='a'||k==='j'){z[k]=el.value||undefined;if(k==='j')z.g={area:[0,0,1,1]};sujo();desenharZonasEd();return ladoEd()}
   if(k==='aberta'){z.aberta=el.checked;sujo()}
+  if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
   if(k==='gd'||k==='gw'||k==='yt')ladoEd()};
  L.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const a=b.dataset.acao;
   if(b.dataset.tirarf!=null){z.fotos.splice(+b.dataset.tirarf,1);sujo();return ladoEd()}
@@ -466,4 +472,45 @@ function pAjuda(){
  <h3>Problemas frequentes</h3><ul><li><b>Não encontrou artigos</b>: o PDF foi exportado como imagem (PDF Achatado). Exporta em PDF Padrão, ou desenha as zonas à mão.</li>
  <li><b>A zona do jogo não bate certo</b>: puxa os cantos até à linha de fora da grelha e volta a carregar em Ler da página.</li>
  <li><b>Trocar o PDF</b> (correções de última hora): as zonas ficam no mesmo sítio; confirma-as.</li></ul></div>`;
+}
+
+/* ======================= JOGOS CRIADOS NA APP ======================= */
+async function lerJogos(){try{const v=await db.definicao('jogos_v2');return v?(typeof v==='string'?JSON.parse(v):v):[]}catch(e){return []}}
+async function gravarJogos(js){await db.setDefinicao('jogos_v2',JSON.stringify(js))}
+async function pJogos(){
+ const js=await lerJogos();
+ pane().innerHTML=`<div class="pp-cab"><div><h2>Jogos</h2><p class="nota">Cria aqui o sudoku, a sopa de letras e as palavras cruzadas. Descarrega a imagem e põe-na no Canva, no sítio do jogo (como imagem, sem a recortar). Quando carregares o PDF, a app reconhece a imagem e o jogo fica a funcionar online, igual ao papel.</p></div>
+ <button class="btn pri" id="jnovo">＋ Novo jogo</button></div>
+ <div class="jlista">${js.length?js.slice().reverse().map(j=>`<article class="jc" data-id="${j.id}"><canvas data-prev="${j.id}"></canvas><div><b>${esc(j.nome||j.tipo)}</b><div class="nota">${({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas'})[j.tipo]}${j.dif?' · '+({facil:'fácil',medio:'médio',dificil:'difícil'})[j.dif]:''}${j.ed?` · <b>no n.º ${j.ed}</b>`:' · à espera do PDF'}</div>
+  <div class="acoes"><button class="btn sm pri" data-j="png">⬇ Imagem para o Canva</button>${j.tipo!=='sudoku'||1?'<button class="btn sm" data-j="texto">📋 Copiar o texto</button>':''}<button class="btn sm" data-j="sol">⬇ Solução</button><button class="btn sm perigo" data-j="apagar">Apagar</button></div></div></article>`).join(''):'<p class="vazio">Ainda não há jogos. Carrega em <b>Novo jogo</b>.</p>'}</div><p class="msg" id="jm" role="status"></p>`;
+ js.forEach(j=>{const cv=pane().querySelector(`[data-prev="${j.id}"]`);if(!cv)return;const c=desenharJogo(j,{px:360,fundo:'#fff'});cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0)});
+ $('#jnovo').onclick=()=>novoJogo();
+ pane().querySelector('.jlista').onclick=async ev=>{const b=ev.target.closest('[data-j]');if(!b)return;const id=b.closest('.jc').dataset.id,j=js.find(x=>x.id===id),a=b.dataset.j,nome=slug(j.nome||j.tipo);
+  if(a==='png'){const c=desenharJogo(j,{px:2400});c.toBlob(bl=>baixar(bl,nome+'.png'),'image/png')}
+  if(a==='sol'){const c=desenharJogo(j,{px:1600,sol:true,fundo:'#fff'});c.toBlob(bl=>baixar(bl,nome+'-solucao.png'),'image/png')}
+  if(a==='texto'){try{await navigator.clipboard.writeText(textoJogo(j));$('#jm').className='msg ok';$('#jm').textContent='Texto copiado: cola-o numa caixa de texto do Canva.'}catch(e){prompt('Copia o texto:',textoJogo(j))}}
+  if(a==='apagar'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmar';return}await gravarJogos(js.filter(x=>x.id!==id));pJogos()}};
+}
+function novoJogo(){
+ let j=null;
+ const md=abrirModal(`<form class="pp-form" id="jf"><h2>Novo jogo</h2>
+ <label>Tipo</label><select class="campo" id="jt"><option value="sudoku">Sudoku</option><option value="sopa">Sopa de letras</option><option value="cruzadas">Palavras cruzadas</option></select>
+ <label>Nome</label><input class="campo" id="jn" placeholder="Ex.: Sudoku de Natal">
+ <div id="jopc"></div><div class="jprev"><canvas id="jcv"></canvas></div><p class="msg" id="jmsg" role="status"></p>
+ <div class="acoes"><button type="button" class="btn" id="jger">🎲 Gerar</button><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn pri">Guardar</button></div></form>`);
+ const q=s=>md.querySelector(s);
+ const opc=()=>{const t=q('#jt').value;q('#jopc').innerHTML=t==='sudoku'?`<label>Dificuldade</label><select class="campo" id="jd"><option value="facil">Fácil</option><option value="medio" selected>Médio</option><option value="dificil">Difícil</option></select>`
+  :t==='sopa'?`<label>Palavras <small>(uma por linha)</small></label><textarea class="campo" id="jw" rows="6" placeholder="NATAL\nCAGARRO\nESCOLA"></textarea><label>Dificuldade</label><select class="campo" id="jd"><option value="facil">Fácil (→ ↓)</option><option value="medio" selected>Médio (com diagonais)</option><option value="dificil">Difícil (também ao contrário)</option></select>
+   <label>Tamanho (linhas × colunas)</label><div class="fl2"><input class="campo" id="jr" type="number" min="6" max="25" value="12"><input class="campo" id="jc" type="number" min="6" max="25" value="12"></div>`
+  :`<label>Palavras e pistas <small>(uma por linha: PALAVRA - pista)</small></label><textarea class="campo" id="jw" rows="8" placeholder="CAGARRO - Ave marinha que passa o verão nos Açores\nCALHETA - Vila da nossa escola"></textarea>`;j=null;q('#jcv').width=0};
+ const gerar=()=>{const t=q('#jt').value,m=q('#jmsg');m.className='msg';
+  if(t==='sudoku')j={tipo:t,dif:q('#jd').value,g:gerarSudoku(q('#jd').value)};
+  else if(t==='sopa'){const ws=q('#jw').value.split('\n').map(s=>s.trim()).filter(Boolean);if(ws.length<2){m.className='msg err';m.textContent='Escreve pelo menos duas palavras.';return}
+   const g=gerarSopa(ws,q('#jd').value,+q('#jr').value,+q('#jc').value);j={tipo:t,dif:q('#jd').value,g};if(g.fora.length){m.className='msg err';m.textContent='Não couberam: '+g.fora.join(', ')+'. Aumenta a grelha.'}}
+  else{const it=q('#jw').value.split('\n').map(s=>s.split(/\s+[-–:]\s+/)).filter(x=>x[0]&&x[0].trim()).map(x=>({w:x[0],p:x.slice(1).join(' - ')}));if(it.length<2){m.className='msg err';m.textContent='Escreve pelo menos duas palavras com pista.';return}
+   const g=gerarCruzadas(it);j={tipo:t,g};if(g.fora.length){m.className='msg err';m.textContent='Não consegui cruzar: '+g.fora.join(', ')+'. Gera outra vez ou acrescenta palavras.'}else if(it.some(x=>!x.p)){m.textContent='Há palavras sem pista.'}}
+  const c=desenharJogo(j,{px:600,fundo:'#fff'}),cv=q('#jcv');cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0);if(m.className==='msg')m.textContent='Não gostaste? Carrega outra vez em Gerar.'};
+ q('#jt').onchange=opc;q('#jger').onclick=gerar;opc();
+ q('#jf').onsubmit=async ev=>{ev.preventDefault();if(!j)gerar();if(!j)return;j.id=rid();j.nome=q('#jn').value.trim()||({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas'})[j.tipo];j.criado=new Date().toISOString();
+  try{const js=await lerJogos();js.push(j);await gravarJogos(js);fecharModal(md);pJogos()}catch(e){console.warn(e);q('#jmsg').className='msg err';q('#jmsg').textContent='Não foi possível guardar.'}};
 }

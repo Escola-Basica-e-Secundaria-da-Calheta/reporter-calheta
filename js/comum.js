@@ -4,7 +4,7 @@ const VERSAO='2.0.0';
 const CONFIG={
  supabaseUrl:'https://pjnuoykywyvnzgwrsftq.supabase.co',
  supabaseKey:'sb_publishable_X2ddhD0IPo78DG6rmNAIig_FtEKcpLR',
- base:'https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/v2/',
+ base:'https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/',
  pinDemo:'calheta'
 };
 
@@ -61,6 +61,8 @@ const local={
   return {visitas:v.length,leitores:new Set(v.map(x=>x.u)).size,partilha:v.filter(x=>x.origem==='partilha').length,artigos:Object.values(por).map(a=>({artigo:a.artigo,visitas:a.visitas,leitores:a.u.size})),dias:Object.entries(dias).sort().map(([dia,n])=>({dia,n}))}},
  async subir(blob,ext){const k='p2/'+rid()+'.'+ext;await idb.put(k,blob);return 'idb:'+k},
  async apagarFicheiro(u){if(u&&u.startsWith('idb:'))await idb.del(u.slice(4))},
+ async definicao(k){return (this.d.defs||{})[k]??null},
+ async setDefinicao(k,v){(this.d.defs=this.d.defs||{})[k]=v;this.save()},
  async professores(){return this.d.profs.map(email=>({email}))},
  async addProfessor(e){if(!this.d.profs.includes(e))this.d.profs.push(e);this.save()},
  async tirarProfessor(e){this.d.profs=this.d.profs.filter(x=>x!==e);this.save()}
@@ -86,6 +88,8 @@ function supa(cl){
   async estatisticas(ed){return chk(await cl.rpc('estatisticas_leitura',{p_edicao:ed}))},
   async subir(blob,ext){const path='v2/'+new Date().getFullYear()+'/'+rid()+'.'+ext;chk(await cl.storage.from('publico').upload(path,blob,{contentType:blob.type||undefined,upsert:false}));return cl.storage.from('publico').getPublicUrl(path).data.publicUrl},
   async apagarFicheiro(u){const m=String(u||'').match(/\/object\/public\/publico\/(.+)$/);if(m)await cl.storage.from('publico').remove([decodeURIComponent(m[1])])},
+  async definicao(k){const d=chk(await cl.from('definicoes').select('valor').eq('chave',k).maybeSingle());return d?d.valor:null},
+  async setDefinicao(k,v){chk(await cl.from('definicoes').upsert({chave:k,valor:v}))},
   async professores(){return chk(await cl.from('professores').select('email').order('email'))},
   async addProfessor(e){chk(await cl.from('professores').upsert({email:e}))},
   async tirarProfessor(e){chk(await cl.from('professores').delete().eq('email',e))}
@@ -120,3 +124,4 @@ async function baixar(blob,nome){const u=URL.createObjectURL(blob),a=document.cr
 /* Reduz uma imagem (máx. lado, qualidade) e tira os dados GPS (o canvas não os copia) */
 async function reduzir(src,max,q){const bm=await createImageBitmap(src),s=Math.min(1,max/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return new Promise(ok=>c.toBlob(ok,'image/jpeg',q||.85))}
 function ytId(u){u=String(u||'').trim();const m=u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(u)?u:'')}
+const palavraJogo=w=>norm(w).toUpperCase().replace(/[^A-Z]/g,'');

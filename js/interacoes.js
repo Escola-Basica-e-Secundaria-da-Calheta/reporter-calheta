@@ -165,7 +165,7 @@ async function partilhar(o){
 /* ======================= JOGOS: jogados por cima da grelha impressa ======================= */
 async function abrirJogo(z){
  registar(z.id,'app');
- const m=abrirModal(`<div class="jogo"><div class="jtop"><h2>${z.j==='sopa'?'🔤':'🔢'} ${esc(z.ti||(z.j==='sopa'?'Sopa de letras':'Sudoku'))}</h2><button class="btn ic" data-fechar aria-label="Fechar">✕</button></div>
+ const m=abrirModal(`<div class="jogo"><div class="jtop"><h2>${({sopa:'🔤',cruzadas:'✏️'})[z.j]||'🔢'} ${esc(z.ti||({sopa:'Sopa de letras',cruzadas:'Palavras cruzadas'})[z.j]||'Sudoku')}</h2><button class="btn ic" data-fechar aria-label="Fechar">✕</button></div>
  <div class="jarea"><div class="jfolha" id="jf"><div class="carrega"><span class="roda"></span></div></div></div><div class="jbaixo" id="jb"></div></div>`,'jogo-m');
  const [x,y,w,h]=z.r,pg=await DOC.getPage(z.p),vp0=pg.getViewport({scale:1});
  await sleep(30);const caixa=m.querySelector('.jarea'),maxW=Math.min(caixa.clientWidth-16,720),maxH=Math.max(220,caixa.clientHeight-(z.j==='sopa'?40:70));
@@ -176,7 +176,7 @@ async function abrirJogo(z){
  const jf=m.querySelector('#jf');jf.style.width=W+'px';jf.style.height=H+'px';jf.innerHTML='';c.className='jfundo';jf.appendChild(c);
  const g=z.g||{};const area=g.area||[0,0,1,1];
  const ov=document.createElement('div');ov.className='jov';ov.style.cssText=`left:${pct(area[0])};top:${pct(area[1])};width:${pct(area[2])};height:${pct(area[3])}`;jf.appendChild(ov);
- if(z.j==='sopa')sopa(z,ov,m.querySelector('#jb'));else sudoku(z,ov,m.querySelector('#jb'));
+ if(z.j==='sopa')sopa(z,ov,m.querySelector('#jb'));else if(z.j==='cruzadas')cruzadas(z,ov,m.querySelector('#jb'));else sudoku(z,ov,m.querySelector('#jb'));
 }
 function jogoResolvido(z){
  if(!(MEUS[z.id]||{}).j){(MEUS[z.id]=MEUS[z.id]||{}).j='1';atualizarPilulas();if(!(ED.exemplo&&modo==='online'))db.votar(ED.n,z.id,'j','1').catch(e=>console.warn(e))}
@@ -228,4 +228,26 @@ function sopa(z,ov,jb){
   const alvo=pal.find(p=>(p===w||p===wr)&&!achadas.some(a=>a.w===p));
   if(alvo&&cs.length>1){achadas.push({w:alvo,a:cs[0],b:cs[cs.length-1]});LS.set(chave,achadas);desenhaRiscos();lista();if(navigator.vibrate)navigator.vibrate(15);if(achadas.length===pal.length){jb.querySelector('.msg').className='msg ok';jb.querySelector('.msg').textContent='🎉 Encontraste todas as palavras!';jogoResolvido(z)}}
   ini=null};
+}
+
+/* --- Palavras cruzadas --- */
+function cruzadas(z,ov,jb){
+ const L=z.g.l,R=L.length,C=L[0].length,E=z.g.e||[],chave='p2-cru-'+ED.n+'-'+z.id;let st=LS.get(chave,{});let sel=null,dir=1;
+ ov.classList.add('cru');ov.style.setProperty('--c',C);ov.style.setProperty('--r',R);
+ ov.innerHTML=Array.from({length:R*C},(_,i)=>{const r=Math.floor(i/C),c=i%C;return L[r][c]==='#'?'<span class="cc vz"></span>':`<button class="cc" data-i="${i}" aria-label="Casa ${r+1},${c+1}"><span></span></button>`}).join('')+'<input class="cru-in" id="cin" autocomplete="off" autocapitalize="characters" aria-label="Letra">';
+ jb.innerHTML=`<div class="pista" id="pista">Toca numa casa para começar.</div><div class="acoes"><button class="btn sm" id="cver">Verificar</button><button class="btn sm" id="crep">Recomeçar</button></div><p class="msg" role="status"></p>`;
+ const msg=jb.querySelector('.msg'),inp=ov.querySelector('#cin');
+ const palavra=(i,h)=>E.find(e=>e.h===h&&(h?e.r===Math.floor(i/C)&&i%C>=e.c&&i%C<e.c+e.w.length:i%C===e.c&&Math.floor(i/C)>=e.r&&Math.floor(i/C)<e.r+e.w.length));
+ const casas=e=>Array.from({length:e.w.length},(_,k)=>e.h?e.r*C+e.c+k:(e.r+k)*C+e.c);
+ const pinta=()=>{const e=sel!=null?(palavra(sel,dir)||palavra(sel,1-dir)):null;if(e)dir=e.h;const cs=e?casas(e):[];
+  ov.querySelectorAll('.cc[data-i]').forEach(b=>{const i=+b.dataset.i;b.querySelector('span').textContent=st[i]||'';b.classList.toggle('sel',i===sel);b.classList.toggle('pal',cs.includes(i))});
+  $('#pista').textContent=e?`${e.n} ${e.h?'Horizontal':'Vertical'}: ${e.p||'(sem pista)'}`:'Toca numa casa para começar.'};
+ const fim=()=>{let ok=true;for(let i=0;i<R*C;i++){const ch=L[Math.floor(i/C)][i%C];if(ch!=='#'&&st[i]!==ch){ok=false;break}}if(ok){msg.className='msg ok';msg.textContent='🎉 Parabéns! Completaste as palavras cruzadas!';jogoResolvido(z)}};
+ const escrever=ch=>{if(sel==null)return;st[sel]=ch;LS.set(chave,st);const e=palavra(sel,dir);if(e&&ch){const cs=casas(e),k=cs.indexOf(sel);if(k<cs.length-1)sel=cs[k+1]}pinta();fim()};
+ ov.onclick=ev=>{const b=ev.target.closest('.cc[data-i]');if(!b)return;const i=+b.dataset.i;if(i===sel&&palavra(i,1-dir))dir=1-dir;else{sel=i;if(!palavra(i,dir))dir=1-dir}pinta();inp.focus({preventScroll:true})};
+ inp.oninput=()=>{const v=palavraJogo(inp.value).slice(-1);inp.value='';if(v)escrever(v)};
+ inp.onkeydown=ev=>{if(ev.key==='Backspace'){ev.preventDefault();if(sel==null)return;if(st[sel]){st[sel]='';}else{const e=palavra(sel,dir);if(e){const cs=casas(e),k=cs.indexOf(sel);if(k>0)sel=cs[k-1];st[sel]=''}}LS.set(chave,st);pinta()}};
+ jb.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.id==='cver'){let e=0;ov.querySelectorAll('.cc[data-i]').forEach(x=>{const i=+x.dataset.i,er=st[i]&&st[i]!==L[Math.floor(i/C)][i%C];x.classList.toggle('errada',!!er);if(er)e++});msg.className='msg';msg.textContent=e?`Há ${e} ${e===1?'letra errada':'letras erradas'}.`:'Até agora está tudo certo!'}
+  if(b.id==='crep'){st={};LS.set(chave,st);pinta()}};
+ pinta();
 }

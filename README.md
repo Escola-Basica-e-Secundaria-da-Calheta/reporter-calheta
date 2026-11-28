@@ -34,11 +34,14 @@ No topo do script em `index.html`, em `CONFIG`: `supabaseUrl`, `supabaseKey` (ch
 ## Avisos no telemóvel
 A função `supabase/functions/avisar` (Edge Function) envia os avisos. Precisa das chaves VAPID: a pública em `CONFIG.vapid` e em `segredos` (`vapid_publica`), a privada só em `segredos` (`vapid_privada`). Ver o fim de `v13.sql`.
 
-## Participa 2.0 (em `v2/`) — jornal online em folhear
-Desde novembro de 2026 (os telemóveis deixam de se usar na escola), o jornal passa a ler-se online como uma revista: `v2/` (https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/v2/). A versão 1.6 continua na raiz até a 2.0 a substituir.
-- **Leitor**: o PDF exportado do Canva em folhear (pdf.js + StPageFlip, em `v2/lib/`), página dupla no computador e uma página no telemóvel, ecrã inteiro, ampliar (botões, duplo toque, beliscar), grelha de páginas, setas do teclado, partilhar, descarregar o PDF.
+## Participa 2.0 (na raiz) — jornal online em folhear
+A v1.6 passou para `v1/` (as ligações antigas `#e<N>…`, `#redacao`, `#caca-…` seguem para lá automaticamente).
+Desde novembro de 2026 (os telemóveis deixam de se usar na escola), o jornal passa a ler-se online como uma revista: a raiz (https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/v2/). A versão 1.6 continua na raiz até a 2.0 a substituir.
+- **Leitor**: o PDF exportado do Canva em folhear (pdf.js + StPageFlip, em `lib/`), página dupla no computador e uma página no telemóvel, ecrã inteiro, ampliar (botões, duplo toque, beliscar), grelha de páginas, setas do teclado, partilhar, descarregar o PDF.
 - **Zonas sobre o PDF** (marcadas no painel, com deteção automática dos títulos, sudoku e sopa de letras): *artigo* (comentários moderados, emojis animados, partilha com imagem para as redes, texto para ler e ouvir, galeria de mais fotos, áudio e vídeo do YouTube, título animado), *sondagem/pergunta* ("vota aqui", com resultados e respostas abertas moderadas), *jogo* (sudoku e sopa de letras jogados por cima da grelha impressa), *animação* (8 animações predefinidas) e *áudio/vídeo*.
-- **Painel** (`v2/#painel`): Edições (nova edição a partir do PDF, editor de zonas, pôr no ar, trocar o PDF), Moderação, Estatísticas, Fotos do Word, Professores, Ajuda.
-- Ligações: `#n<N>` edição, `#n<N>/p<P>` página, `#n<N>/p<P>/<zona>` zona (partilhas), `#arquivo`, `#acessibilidade`, `#painel`. Modo de demonstração: `v2/?demo` (palavra-passe `calheta`).
-- Base de dados: `v2/v20.sql` (aplicado a 28/11/2026): votos e comentários validados contra as zonas da edição (`dados.v = 2`), visitas com origem `partilha`. As edições antigas continuam a funcionar com as regras da v14.
-- Código: `v2/js/comum.js` (configuração e base de dados), `leitor.js`, `interacoes.js`, `painel.js`, `fotos-word.js`; estilos em `v2/app.css`. Edição de exemplo em `v2/demo/`.
+- **Painel** (`#painel`): Edições (nova edição a partir do PDF, editor de zonas, pôr no ar, trocar o PDF), Moderação, Estatísticas, Fotos do Word, Professores, Ajuda.
+- Ligações: `#n<N>` edição, `#n<N>/p<P>` página, `#n<N>/p<P>/<zona>` zona (partilhas), `#arquivo`, `#acessibilidade`, `#painel`. Modo de demonstração: `?demo` (palavra-passe `calheta`).
+- Base de dados: `v20.sql` (aplicado a 28/11/2026): votos e comentários validados contra as zonas da edição (`dados.v = 2`), visitas com origem `partilha`. As edições antigas continuam a funcionar com as regras da v14.
+- Código: `js/comum.js` (configuração e base de dados), `leitor.js`, `interacoes.js`, `painel.js`, `fotos-word.js`; estilos em `app.css`. Edição de exemplo em `demo/`.
+
+- **Jogos criados na app** (painel → Jogos): sudoku (fácil/médio/difícil, solução única), sopa de letras e palavras cruzadas (palavra - pista). Descarrega-se a imagem (PNG transparente) para pôr no Canva no sítio do jogo, o texto (palavras ou pistas) e a solução. Ao carregar o PDF, a app reconhece as imagens (comparação visual) e cria as zonas já com as respostas, por isso o papel e o online ficam iguais.

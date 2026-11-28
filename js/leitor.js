@@ -249,7 +249,7 @@ async function verArquivo(){
  const vis=visiveis().slice().reverse();
  a.innerHTML=`<header class="topo-simples"><a href="#" class="logo">Repórter da Calheta</a></header><main class="arq"><h1>Todas as edições</h1>
  ${vis.length?`<div class="arq-g">${vis.map(e=>`<a class="arq-c" href="#n${e.n}"><span class="arq-img"><img alt="" data-capa="${e.n}"></span><b>N.º ${e.n}</b><span>${esc(e.titulo||'')}${e.pub===false?' · rascunho':''}${e.exemplo?' · exemplo':''}</span></a>`).join('')}</div>`:'<p>Ainda não há edições.</p>'}
- <p class="nota">As edições anteriores a 2026/2027 continuam na <a href="../">versão antiga da Participa</a>.</p></main>`;
+ <p class="nota">As edições anteriores a 2026/2027 continuam na <a href="v1/">versão antiga da Participa</a>.</p></main>`;
  const lib=await pdfLib();
  for(const e of vis){try{const d=await lib.getDocument({url:await urlMedia(e.pdf)}).promise,pg=await d.getPage(1),vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:360/vp0.width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;const im=a.querySelector(`[data-capa="${e.n}"]`);if(im)im.src=c.toDataURL('image/jpeg',.8);d.destroy()}catch(err){console.warn(err)}}
 }
