@@ -44,7 +44,7 @@ function ecraLogin(){
    if(r.data&&r.data.session){try{await db.cl.auth.setSession({access_token:r.data.session.access_token,refresh_token:r.data.session.refresh_token})}catch(_){}}
    const ok=await eProfessor(r.data.session);if(ok===null)throw new Error('ligacao');if(!ok){try{await db.cl.auth.signOut({scope:'local'})}catch(_){}await db.cl.auth.signInAnonymously();throw new Error('nao-prof')}
    prof=true;await carregarEdicoes();painelProf()}
-  catch(e){console.warn(e);m.className='msg err';m.textContent=e.message==='ligacao'?'Entraste, mas não foi possível confirmar a conta de professor. Tenta outra vez daqui a uns segundos.':e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
+  catch(e){console.warn(e);m.className='msg err';m.textContent=e.message==='ligacao'?'Entraste, mas não foi possível confirmar a conta de professor. Envia ao Claude este código: '+DIAG:e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
 }
 
 /* ======================= EDIÇÕES ======================= */
@@ -520,11 +520,13 @@ function novoJogo(){
 
 /* Confirma se a conta é de professor. Logo a seguir a entrar, o pedido pode sair ainda com a sessão anterior (401):
    chama a função diretamente com o token novo e tenta outra vez. Devolve true, false ou null (sem resposta). */
+let DIAG='';
 async function eProfessor(sess){
  for(let k=0;k<3;k++){
   try{const tok=sess&&sess.access_token||(await db.cl.auth.getSession()).data.session?.access_token;
+   let cl='';try{const c=JSON.parse(atob(tok.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));const h=JSON.parse(atob(tok.split('.')[0].replace(/-/g,'+').replace(/_/g,'/')));cl=`alg=${h.alg} role=${c.role} anon=${c.is_anonymous} aal=${c.aal} exp=${new Date(c.exp*1000).toLocaleTimeString('pt-PT')}`}catch(e){cl='token='+(tok?String(tok).slice(0,12)+'…':'vazio')}
    const r=await fetch(CONFIG.supabaseUrl+'/rest/v1/rpc/e_professor',{method:'POST',headers:{apikey:CONFIG.supabaseKey,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:'{}'});
-   if(r.ok)return (await r.json())===true;console.warn('e_professor',r.status,await r.text())}catch(e){console.warn(e)}
+   if(r.ok)return (await r.json())===true;DIAG=`[${r.status} ${(await r.text()).slice(0,120)} | ${cl}]`;console.warn('e_professor',DIAG)}catch(e){DIAG='['+e.message+']';console.warn(e)}
   await sleep(600)}
  return null;
 }
