@@ -80,7 +80,22 @@ function gerarCruzadas(itens){
 
 /* ---------- desenhar o jogo numa imagem (fundo transparente, linhas pretas) ---------- */
 const MARGEM=.025;
-function proporcaoJogo(j){if(j.tipo==='sudoku')return 1;const L=j.g.l;return (L.length)/(L[0].length)}
+/* ---------- Xadrez: mate num lance ---------- */
+const XADREZ_PROBLEMAS=[
+ {nome:'Mate do corredor (torre)',fen:'7k/6pp/8/8/8/8/5K2/R7',s:['a1a8']},
+ {nome:'Mate do corredor (rei em g8)',fen:'6k1/5ppp/8/8/8/8/8/R5K1',s:['a1a8']},
+ {nome:'Mate da dama na oitava',fen:'6k1/5ppp/8/8/8/8/5PPP/3Q2K1',s:['d1d8']},
+ {nome:'Torre na coluna h',fen:'k7/pp6/8/8/8/8/8/1K5R',s:['h1h8']},
+ {nome:'Dama e rei',fen:'7k/8/6K1/8/8/8/8/6Q1',s:['g1g7','g1b8']}
+];
+/* FEN (só a parte das peças) → 64 casas, de a8 a h1; '.' = vazia */
+function fenCasas(fen){let o='';for(const ch of String(fen).split(' ')[0])o+=ch==='/'?'':/\d/.test(ch)?'.'.repeat(+ch):ch;return o.length===64&&/^[.KQRBNPkqrbnp]+$/.test(o)?o:null}
+const casaIdx=c=>{const f='abcdefgh'.indexOf(c[0]),r=+c[1];return f<0||!(r>=1&&r<=8)?-1:(8-r)*8+f};
+const idxCasa=i=>'abcdefgh'[i%8]+(8-Math.floor(i/8));
+function lanceValido(s){return /^[a-h][1-8][a-h][1-8]$/.test(s)}
+const PECAS={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+const XLAY=px=>{const m=px*.02,g=px*.06,bs=px-2*m-g;return {m,g,bs,x0:m+g,y0:m}};
+function proporcaoJogo(j){if(j.tipo==='sudoku'||j.tipo==='xadrez')return 1;const L=j.g.l;return (L.length)/(L[0].length)}
 function desenharJogo(j,o){
  o=o||{};const px=o.px||2400,ar=proporcaoJogo(j),W=ar<=1?px:Math.round(px/ar),H=ar<=1?Math.round(px*ar):px;
  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
@@ -103,14 +118,25 @@ function desenharJogo(j,o){
    if(num[r*C+k]){x.fillStyle=cor;x.font=`600 ${Math.round(s*.26)}px ${fonte}`;x.textAlign='left';x.textBaseline='top';x.fillText(num[r*C+k],m+k*s+s*.07,m+r*s+s*.05)}
    if(o.sol){x.fillStyle='#1f5fbf';x.font=`600 ${Math.round(s*.55)}px ${fonte}`;x.textAlign='center';x.textBaseline='middle';x.fillText(L[r][k],m+(k+.5)*s,m+(r+.6)*s)}}
  }
+
+ else if(j.tipo==='xadrez'){const L=XLAY(W),cs=L.bs/8,B=o.sol?(j.g.fim||j.g.f):j.g.f;
+  for(let i=0;i<64;i++){const r=Math.floor(i/8),k=i%8;x.fillStyle=(r+k)%2?'#9db2bf':'#eef1f3';x.fillRect(L.x0+k*cs,L.y0+r*cs,cs,cs)}
+  x.lineWidth=Math.max(1,cs*.02);x.strokeStyle=cor;x.strokeRect(L.x0,L.y0,L.bs,L.bs);
+  x.fillStyle='#1f4e79';x.font=`700 ${Math.round(cs*.24)}px ${fonte}`;x.textAlign='center';x.textBaseline='middle';
+  for(let r=0;r<8;r++)x.fillText(8-r,L.m+L.g/2,L.y0+(r+.5)*cs);for(let k=0;k<8;k++)x.fillText('abcdefgh'[k],L.x0+(k+.5)*cs,L.y0+L.bs+L.g/2);
+  x.font=`${Math.round(cs*.8)}px "Apple Symbols","Segoe UI Symbol","DejaVu Sans","Noto Sans Symbols2",serif`;x.fillStyle='#111';
+  for(let i=0;i<64;i++){const p=B[i];if(p&&p!=='.')x.fillText(PECAS[p],L.x0+(i%8+.5)*cs,L.y0+(Math.floor(i/8)+.55)*cs)}
+  if(o.sol&&j.g.s[0]){const a=casaIdx(j.g.s[0].slice(0,2)),b=casaIdx(j.g.s[0].slice(2));x.strokeStyle='rgba(224,164,0,.9)';x.lineWidth=cs*.12;x.lineCap='round';x.beginPath();x.moveTo(L.x0+(a%8+.5)*cs,L.y0+(Math.floor(a/8)+.5)*cs);x.lineTo(L.x0+(b%8+.5)*cs,L.y0+(Math.floor(b/8)+.5)*cs);x.stroke()}
+ }
  return c;
 }
 /* a zona de jogo (área da grelha dentro da imagem, sem a margem) */
-function areaJogo(j){const ar=proporcaoJogo(j),W=ar<=1?1:1/ar,H=ar<=1?ar:1,m=Math.min(W,H)*MARGEM;return [m/W,m/H,1-2*m/W,1-2*m/H].map(v=>Math.round(v*100000)/100000)}
-function gDoJogo(j){const g={area:areaJogo(j)};if(j.tipo==='sudoku'){g.d=j.g.d;g.s=j.g.s}else if(j.tipo==='sopa'){g.l=j.g.l;g.w=j.g.w}else{g.l=j.g.l;g.e=j.g.e}return g}
+function areaJogo(j){if(j.tipo==='xadrez'){const L=XLAY(1);return [L.x0,L.y0,L.bs,L.bs].map(v=>Math.round(v*100000)/100000)}const ar=proporcaoJogo(j),W=ar<=1?1:1/ar,H=ar<=1?ar:1,m=Math.min(W,H)*MARGEM;return [m/W,m/H,1-2*m/W,1-2*m/H].map(v=>Math.round(v*100000)/100000)}
+function gDoJogo(j){const g={area:areaJogo(j)};if(j.tipo==='sudoku'){g.d=j.g.d;g.s=j.g.s}else if(j.tipo==='sopa'){g.l=j.g.l;g.w=j.g.w}else if(j.tipo==='xadrez'){g.f=j.g.f;g.s=j.g.s}else{g.l=j.g.l;g.e=j.g.e}return g}
 function textoJogo(j){
  if(j.tipo==='sopa')return 'Encontra as palavras: '+j.g.w.join(', ')+'.';
  if(j.tipo==='cruzadas'){const h=j.g.e.filter(e=>e.h),v=j.g.e.filter(e=>!e.h);return 'Horizontais\n'+h.map(e=>e.n+'. '+e.p).join('\n')+'\n\nVerticais\n'+v.map(e=>e.n+'. '+e.p).join('\n')}
+ if(j.tipo==='xadrez')return 'As brancas jogam. Encontra o mate em um lance.';
  return 'Completa a grelha: cada linha, coluna e quadrado de 3×3 tem os números de 1 a 9.';
 }
 
@@ -131,6 +157,6 @@ async function encontrarJogosImg(doc,P,jogos){
   pg.cleanup()}
  cand.sort((x,y)=>y.sc-x.sc);const usJ=new Set(),usB=new Set();let n=0;
  for(const k of cand){if(k.sc<.6||usJ.has(k.a.j.id)||usB.has(k.b))continue;usJ.add(k.a.j.id);usB.add(k.b);n++;
-  const {p,b,a}=k;(p.jogosImg=p.jogosImg||[]).push({p:p.n,t:'jogo',j:a.j.tipo,ti:a.j.nome||({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas'})[a.j.tipo],r:[b[0]/p.W,b[1]/p.H,(b[2]-b[0])/p.W,(b[3]-b[1])/p.H].map(v=>Math.round(v*10000)/10000),g:gDoJogo(a.j),jogo:a.j.id,auto:true})}
+  const {p,b,a}=k;(p.jogosImg=p.jogosImg||[]).push({p:p.n,t:'jogo',j:a.j.tipo,ti:a.j.nome||({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas',xadrez:'Xadrez: mate num lance'})[a.j.tipo],r:[b[0]/p.W,b[1]/p.H,(b[2]-b[0])/p.W,(b[3]-b[1])/p.H].map(v=>Math.round(v*10000)/10000),g:gDoJogo(a.j),jogo:a.j.id,auto:true})}
  return n;
 }

@@ -165,7 +165,7 @@ async function partilhar(o){
 /* ======================= JOGOS: jogados por cima da grelha impressa ======================= */
 async function abrirJogo(z){
  registar(z.id,'app');
- const m=abrirModal(`<div class="jogo"><div class="jtop"><h2>${({sopa:'🔤',cruzadas:'✏️'})[z.j]||'🔢'} ${esc(z.ti||({sopa:'Sopa de letras',cruzadas:'Palavras cruzadas'})[z.j]||'Sudoku')}</h2><button class="btn ic" data-fechar aria-label="Fechar">✕</button></div>
+ const m=abrirModal(`<div class="jogo"><div class="jtop"><h2>${({sopa:'🔤',cruzadas:'✏️',xadrez:'♟️'})[z.j]||'🔢'} ${esc(z.ti||({sopa:'Sopa de letras',cruzadas:'Palavras cruzadas',xadrez:'Mate num lance'})[z.j]||'Sudoku')}</h2><button class="btn ic" data-fechar aria-label="Fechar">✕</button></div>
  <div class="jarea"><div class="jfolha" id="jf"><div class="carrega"><span class="roda"></span></div></div></div><div class="jbaixo" id="jb"></div></div>`,'jogo-m');
  const [x,y,w,h]=z.r,pg=await DOC.getPage(z.p),vp0=pg.getViewport({scale:1});
  await sleep(30);const caixa=m.querySelector('.jarea'),maxW=Math.min(caixa.clientWidth-16,720),maxH=Math.max(220,caixa.clientHeight-(z.j==='sopa'?40:70));
@@ -176,7 +176,7 @@ async function abrirJogo(z){
  const jf=m.querySelector('#jf');jf.style.width=W+'px';jf.style.height=H+'px';jf.innerHTML='';c.className='jfundo';jf.appendChild(c);
  const g=z.g||{};const area=g.area||[0,0,1,1];
  const ov=document.createElement('div');ov.className='jov';ov.style.cssText=`left:${pct(area[0])};top:${pct(area[1])};width:${pct(area[2])};height:${pct(area[3])}`;jf.appendChild(ov);
- if(z.j==='sopa')sopa(z,ov,m.querySelector('#jb'));else if(z.j==='cruzadas')cruzadas(z,ov,m.querySelector('#jb'));else sudoku(z,ov,m.querySelector('#jb'));
+ if(z.j==='sopa')sopa(z,ov,m.querySelector('#jb'));else if(z.j==='cruzadas')cruzadas(z,ov,m.querySelector('#jb'));else if(z.j==='xadrez')xadrez(z,ov,m.querySelector('#jb'));else sudoku(z,ov,m.querySelector('#jb'));
 }
 function jogoResolvido(z){
  if(!(MEUS[z.id]||{}).j){(MEUS[z.id]=MEUS[z.id]||{}).j='1';atualizarPilulas();if(!(ED.exemplo&&modo==='online'))db.votar(ED.n,z.id,'j','1').catch(e=>console.warn(e))}
@@ -250,4 +250,25 @@ function cruzadas(z,ov,jb){
  jb.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.id==='cver'){let e=0;ov.querySelectorAll('.cc[data-i]').forEach(x=>{const i=+x.dataset.i,er=st[i]&&st[i]!==L[Math.floor(i/C)][i%C];x.classList.toggle('errada',!!er);if(er)e++});msg.className='msg';msg.textContent=e?`Há ${e} ${e===1?'letra errada':'letras erradas'}.`:'Até agora está tudo certo!'}
   if(b.id==='crep'){st={};LS.set(chave,st);pinta()}};
  pinta();
+}
+
+/* --- Xadrez: mate num lance, jogado sobre o tabuleiro impresso --- */
+function xadrez(z,ov,jb){
+ const F=z.g.f,S=(z.g.s||[]).map(x=>x.toLowerCase());let sel=-1,feito=!!(MEUS[z.id]||{}).j;
+ const P={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+ const casa=i=>'abcdefgh'[i%8]+(8-Math.floor(i/8));
+ ov.classList.add('xad');ov.innerHTML=Array.from({length:64},(_,i)=>`<button class="xc" data-i="${i}" aria-label="${casa(i)}${F[i]!=='.'?': '+F[i]:''}"><span></span></button>`).join('');
+ jb.innerHTML=`<p class="pista">As brancas jogam. Toca na peça branca e depois na casa para onde a queres mover.</p><div class="acoes"><button class="btn sm" id="xrep">Recomeçar</button></div><p class="msg" role="status">${feito?'✅ Já resolveste este problema.':''}</p>`;
+ const msg=jb.querySelector('.msg');
+ const marcar=()=>ov.querySelectorAll('.xc').forEach(b=>{const i=+b.dataset.i;b.classList.toggle('sel',i===sel);b.classList.toggle('alvo',sel>=0&&i!==sel&&(F[i]==='.'||F[i]===F[i].toLowerCase()))});
+ const mover=(a,b,certo)=>{const pa=ov.querySelector(`[data-i="${a}"]`),pb=ov.querySelector(`[data-i="${b}"]`),r=ov.getBoundingClientRect(),ra=pa.getBoundingClientRect(),rb=pb.getBoundingClientRect();
+  const g=document.createElement('span');g.className='xvoa';g.textContent=P[F[a]];g.style.cssText=`left:${ra.left-r.left}px;top:${ra.top-r.top}px;width:${ra.width}px;height:${ra.height}px;font-size:${ra.width*.8}px`;ov.appendChild(g);
+  requestAnimationFrame(()=>{g.style.transform=`translate(${rb.left-ra.left}px,${rb.top-ra.top}px)`});
+  if(certo){pa.style.background=((Math.floor(a/8)+a%8)%2)?'#9db2bf':'#eef1f3';pb.classList.add('mate');setTimeout(()=>{msg.className='msg ok';msg.textContent='♚ Xeque-mate! Muito bem!';jogoResolvido(z);feito=true},500)}
+  else setTimeout(()=>{g.style.transform='';setTimeout(()=>g.remove(),350);msg.className='msg err';msg.textContent='Esse lance não dá mate. Repara nas casas para onde o rei preto pode fugir e tenta outra vez.'},700)};
+ ov.onclick=ev=>{const b=ev.target.closest('.xc');if(!b)return;const i=+b.dataset.i,p=F[i];
+  if(p!=='.'&&p===p.toUpperCase()){sel=i;msg.className='msg';msg.textContent='Agora toca na casa de destino.';return marcar()}
+  if(sel<0){msg.className='msg';msg.textContent='Começa por tocar numa peça branca.';return}
+  const l=casa(sel)+casa(i),a=sel;sel=-1;marcar();mover(a,i,S.includes(l))};
+ jb.querySelector('#xrep').onclick=()=>{sel=-1;ov.querySelectorAll('.xvoa').forEach(x=>x.remove());ov.querySelectorAll('.mate').forEach(x=>x.classList.remove('mate'));ov.querySelectorAll('.xc').forEach(x=>x.style.background='');msg.className='msg';msg.textContent='';marcar()};
 }

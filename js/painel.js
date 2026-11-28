@@ -338,16 +338,16 @@ function ladoEd(){
   <label>Opções <small>(uma por linha; deixa vazio para só pergunta aberta)</small></label><textarea class="campo" rows="5" data-k="o">${esc((z.o||[]).join('\n'))}</textarea>
   <label class="chk"><input type="checkbox" data-k="aberta" ${z.aberta?'checked':''}> Pergunta aberta: os leitores escrevem respostas (com moderação)</label>`;
  if(z.t==='jogo'){const g=z.g||{};
-  h+=`<label>Jogo</label><select class="campo" data-k="j">${opt([['sudoku','Sudoku'],['sopa','Sopa de letras'],['cruzadas','Palavras cruzadas']],z.j||'sudoku')}</select>
+  h+=`<label>Jogo</label><select class="campo" data-k="j">${opt([['sudoku','Sudoku'],['sopa','Sopa de letras'],['cruzadas','Palavras cruzadas'],['xadrez','Xadrez: mate num lance']],z.j||'sudoku')}</select>
   <label>Jogo criado na app</label><select class="campo" data-k="jogo"><option value="">— nenhum (ler da página) —</option>${(EZ.jogos||[]).filter(j=>j.tipo===(z.j||'sudoku')).map(j=>`<option value="${j.id}"${z.jogo===j.id?' selected':''}>${esc(j.nome||j.tipo)}${j.ed?' (n.º '+j.ed+')':''}</option>`).join('')}</select>${z.jogo?'<p class="msg ok">✓ Ligado a um jogo criado na app: as respostas já estão certas.</p>':''}<label>Nome</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
   if(z.jogo){}
-  else if(z.j==='cruzadas')h+='<p class="nota">As palavras cruzadas só funcionam online se forem criadas no separador <b>Jogos</b>.</p>';
+  else if(z.j==='cruzadas'||z.j==='xadrez')h+='<p class="nota">Este jogo só funcionam online se forem criadas no separador <b>Jogos</b>.</p>';
   else if((z.j||'sudoku')==='sudoku'){const d=(g.d||'').padEnd(81,'0');const sol=resolverSudoku(d.replace(/[^0-9]/g,'0'));
    h+=`<label>Números impressos <small>(9 linhas; ponto = casa vazia)</small></label><textarea class="campo mono" rows="9" data-k="gd">${Array.from({length:9},(_,r)=>d.slice(r*9,r*9+9).replace(/0/g,'.')).join('\n')}</textarea>
    <p class="msg ${sol?'ok':'err'}">${sol?'✓ O sudoku tem solução.':'✗ Assim o sudoku não tem solução: confirma os números.'}</p>`}
   else h+=`<label>Letras da grelha <small>(uma linha por fila)</small></label><textarea class="campo mono" rows="8" data-k="gl">${esc((g.l||[]).join('\n'))}</textarea>
    <label>Palavras a encontrar <small>(uma por linha)</small></label><textarea class="campo" rows="5" data-k="gw">${esc((g.w||[]).join('\n'))}</textarea>${(g.w||[]).filter(w=>!naGrelha(g.l||[],norm(w).toUpperCase().replace(/[^A-Z]/g,''))).length?'<p class="msg err">Há palavras que não estão na grelha.</p>':''}`;
-  if(!z.jogo&&z.j!=='cruzadas')h+=`<div class="acoes"><button class="btn sm" data-acao="lergrelha">🔍 Ler da página</button><button class="btn sm" data-acao="testar">▶ Experimentar</button></div><p class="nota">Ajusta a zona para ficar exatamente sobre a grelha (dos cantos de fora) e depois carrega em <b>Ler da página</b>.</p>`}
+  if(!z.jogo&&z.j!=='cruzadas'&&z.j!=='xadrez')h+=`<div class="acoes"><button class="btn sm" data-acao="lergrelha">🔍 Ler da página</button><button class="btn sm" data-acao="testar">▶ Experimentar</button></div><p class="nota">Ajusta a zona para ficar exatamente sobre a grelha (dos cantos de fora) e depois carrega em <b>Ler da página</b>.</p>`}
  if(z.t==='animacao')h+=`<label>Animação</label><select class="campo" data-k="a">${opt(ANIMS,z.a||'surgir')}</select><div class="acoes"><button class="btn sm" data-acao="prever">▶ Pré-visualizar</button></div><p class="nota">A zona marcada ganha movimento quando a página aparece (no jornal online; o papel fica igual).</p>`;
  h+=`<p class="nota ezid">Ligação: <code>#n${EZ.e.n}/p${z.p}/${esc(z.id)}</code></p><div class="acoes"><button class="btn sm perigo" data-acao="apagar">Apagar zona</button></div>`;
  L.innerHTML=h;
@@ -484,7 +484,7 @@ async function pJogos(){
  const js=await lerJogos();
  pane().innerHTML=`<div class="pp-cab"><div><h2>Jogos</h2><p class="nota">Cria aqui o sudoku, a sopa de letras e as palavras cruzadas. Descarrega a imagem e põe-na no Canva, no sítio do jogo (como imagem, sem a recortar). Quando carregares o PDF, a app reconhece a imagem e o jogo fica a funcionar online, igual ao papel.</p></div>
  <button class="btn pri" id="jnovo">＋ Novo jogo</button></div>
- <div class="jlista">${js.length?js.slice().reverse().map(j=>`<article class="jc" data-id="${j.id}"><canvas data-prev="${j.id}"></canvas><div><b>${esc(j.nome||j.tipo)}</b><div class="nota">${({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas'})[j.tipo]}${j.dif?' · '+({facil:'fácil',medio:'médio',dificil:'difícil'})[j.dif]:''}${j.ed?` · <b>no n.º ${j.ed}</b>`:' · à espera do PDF'}</div>
+ <div class="jlista">${js.length?js.slice().reverse().map(j=>`<article class="jc" data-id="${j.id}"><canvas data-prev="${j.id}"></canvas><div><b>${esc(j.nome||j.tipo)}</b><div class="nota">${({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas',xadrez:'Xadrez'})[j.tipo]}${j.dif?' · '+({facil:'fácil',medio:'médio',dificil:'difícil'})[j.dif]:''}${j.ed?` · <b>no n.º ${j.ed}</b>`:' · à espera do PDF'}</div>
   <div class="acoes"><button class="btn sm pri" data-j="png">⬇ Imagem para o Canva</button>${j.tipo!=='sudoku'||1?'<button class="btn sm" data-j="texto">📋 Copiar o texto</button>':''}<button class="btn sm" data-j="sol">⬇ Solução</button><button class="btn sm perigo" data-j="apagar">Apagar</button></div></div></article>`).join(''):'<p class="vazio">Ainda não há jogos. Carrega em <b>Novo jogo</b>.</p>'}</div><p class="msg" id="jm" role="status"></p>`;
  js.forEach(j=>{const cv=pane().querySelector(`[data-prev="${j.id}"]`);if(!cv)return;const c=desenharJogo(j,{px:360,fundo:'#fff'});cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0)});
  $('#jnovo').onclick=()=>novoJogo();
@@ -497,7 +497,7 @@ async function pJogos(){
 function novoJogo(){
  let j=null;
  const md=abrirModal(`<form class="pp-form" id="jf"><h2>Novo jogo</h2>
- <label>Tipo</label><select class="campo" id="jt"><option value="sudoku">Sudoku</option><option value="sopa">Sopa de letras</option><option value="cruzadas">Palavras cruzadas</option></select>
+ <label>Tipo</label><select class="campo" id="jt"><option value="sudoku">Sudoku</option><option value="sopa">Sopa de letras</option><option value="cruzadas">Palavras cruzadas</option><option value="xadrez">Xadrez: mate num lance</option></select>
  <label>Nome</label><input class="campo" id="jn" placeholder="Ex.: Sudoku de Natal">
  <div id="jopc"></div><div class="jprev"><canvas id="jcv"></canvas></div><p class="msg" id="jmsg" role="status"></p>
  <div class="acoes"><button type="button" class="btn" id="jger">🎲 Gerar</button><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn pri">Guardar</button></div></form>`);
@@ -505,16 +505,26 @@ function novoJogo(){
  const opc=()=>{const t=q('#jt').value;q('#jopc').innerHTML=t==='sudoku'?`<label>Dificuldade</label><select class="campo" id="jd"><option value="facil">Fácil</option><option value="medio" selected>Médio</option><option value="dificil">Difícil</option></select>`
   :t==='sopa'?`<label>Palavras <small>(uma por linha)</small></label><textarea class="campo" id="jw" rows="6" placeholder="NATAL\nCAGARRO\nESCOLA"></textarea><label>Dificuldade</label><select class="campo" id="jd"><option value="facil">Fácil (→ ↓)</option><option value="medio" selected>Médio (com diagonais)</option><option value="dificil">Difícil (também ao contrário)</option></select>
    <label>Tamanho (linhas × colunas)</label><div class="fl2"><input class="campo" id="jr" type="number" min="6" max="25" value="12"><input class="campo" id="jc" type="number" min="6" max="25" value="12"></div>`
+  :t==='xadrez'?`<label>Problema</label><select class="campo" id="jx"><option value="">Montar eu (FEN)</option>${XADREZ_PROBLEMAS.map((p,i)=>`<option value="${i}"${i===0?' selected':''}>${esc(p.nome)}</option>`).join('')}</select>
+   <label>Posição (FEN) <small>— monta-a em <a href="https://lichess.org/editor" target="_blank" rel="noopener">lichess.org/editor</a> e copia o FEN</small></label><input class="campo mono" id="jf2" value="${XADREZ_PROBLEMAS[0].fen}">
+   <label>Solução <small>(casa de partida e de chegada, ex.: a1a8; várias separadas por vírgula)</small></label><input class="campo mono" id="js2" value="${XADREZ_PROBLEMAS[0].s.join(',')}">
+   <p class="nota">Jogam as brancas. A app só aceita como certo o lance (ou lances) da solução.</p>`
   :`<label>Palavras e pistas <small>(uma por linha: PALAVRA - pista)</small></label><textarea class="campo" id="jw" rows="8" placeholder="CAGARRO - Ave marinha que passa o verão nos Açores\nCALHETA - Vila da nossa escola"></textarea>`;j=null;q('#jcv').width=0};
  const gerar=()=>{const t=q('#jt').value,m=q('#jmsg');m.className='msg';
   if(t==='sudoku')j={tipo:t,dif:q('#jd').value,g:gerarSudoku(q('#jd').value)};
   else if(t==='sopa'){const ws=q('#jw').value.split('\n').map(s=>s.trim()).filter(Boolean);if(ws.length<2){m.className='msg err';m.textContent='Escreve pelo menos duas palavras.';return}
    const g=gerarSopa(ws,q('#jd').value,+q('#jr').value,+q('#jc').value);j={tipo:t,dif:q('#jd').value,g};if(g.fora.length){m.className='msg err';m.textContent='Não couberam: '+g.fora.join(', ')+'. Aumenta a grelha.'}}
+  else if(t==='xadrez'){const f=fenCasas(q('#jf2').value.trim()),sol=q('#js2').value.toLowerCase().split(/[,;\s]+/).map(x=>x.replace(/[^a-h1-8]/g,'')).filter(Boolean);
+   if(!f){m.className='msg err';m.textContent='O FEN não é válido (copia a primeira parte do FEN, ex.: 7k/6pp/8/8/8/8/5K2/R7).';return}
+   if(!sol.length||!sol.every(lanceValido)){m.className='msg err';m.textContent='Escreve a solução assim: a1a8.';return}
+   const a=casaIdx(sol[0].slice(0,2));if(!f[a]||f[a]==='.'||f[a]!==f[a].toUpperCase()){m.className='msg err';m.textContent='Na casa '+sol[0].slice(0,2)+' não há uma peça branca.';return}
+   const fim=f.split('');fim[casaIdx(sol[0].slice(2))]=fim[a];fim[a]='.';j={tipo:t,g:{f,s:sol,fim:fim.join('')}}}
   else{const it=q('#jw').value.split('\n').map(s=>s.split(/\s+[-–:]\s+/)).filter(x=>x[0]&&x[0].trim()).map(x=>({w:x[0],p:x.slice(1).join(' - ')}));if(it.length<2){m.className='msg err';m.textContent='Escreve pelo menos duas palavras com pista.';return}
    const g=gerarCruzadas(it);j={tipo:t,g};if(g.fora.length){m.className='msg err';m.textContent='Não consegui cruzar: '+g.fora.join(', ')+'. Gera outra vez ou acrescenta palavras.'}else if(it.some(x=>!x.p)){m.textContent='Há palavras sem pista.'}}
   const c=desenharJogo(j,{px:600,fundo:'#fff'}),cv=q('#jcv');cv.width=c.width;cv.height=c.height;cv.getContext('2d').drawImage(c,0,0);if(m.className==='msg')m.textContent='Não gostaste? Carrega outra vez em Gerar.'};
- q('#jt').onchange=opc;q('#jger').onclick=gerar;opc();
- q('#jf').onsubmit=async ev=>{ev.preventDefault();if(!j)gerar();if(!j)return;j.id=rid();j.nome=q('#jn').value.trim()||({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas'})[j.tipo];j.criado=new Date().toISOString();
+ q('#jt').onchange=opc;
+ md.addEventListener('change',ev=>{if(ev.target.id==='jx'&&ev.target.value!==''){const p=XADREZ_PROBLEMAS[+ev.target.value];q('#jf2').value=p.fen;q('#js2').value=p.s.join(',');if(!q('#jn').value)q('#jn').placeholder=p.nome;gerar()}});q('#jger').onclick=gerar;opc();
+ q('#jf').onsubmit=async ev=>{ev.preventDefault();if(!j)gerar();if(!j)return;j.id=rid();j.nome=q('#jn').value.trim()||q('#jn').placeholder&&q('#jn').placeholder!=='Ex.: Sudoku de Natal'&&q('#jn').placeholder||({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas',xadrez:'Mate num lance'})[j.tipo];j.criado=new Date().toISOString();
   try{const js=await lerJogos();js.push(j);await gravarJogos(js);fecharModal(md);pJogos()}catch(e){console.warn(e);q('#jmsg').className='msg err';q('#jmsg').textContent='Não foi possível guardar.'}};
 }
 
