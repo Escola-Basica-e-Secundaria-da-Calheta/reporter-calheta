@@ -239,6 +239,8 @@ async function editorZonas(e){
   <div class="ez-meio"><nav class="ez-mini" id="ezmini" aria-label="Páginas"></nav><div class="ez-palco" id="ezpalco"><div class="carrega"><span class="roda"></span>A abrir o PDF…</div></div><aside class="ez-lado" id="ezlado"></aside></div></div>`;
  EZ={e:JSON.parse(JSON.stringify(e)),orig:e,doc:null,pag:1,sel:null,sujo:false,P:{},desenhar:false,modoTb:false};
  try{EZ.jogos=await lerJogos()}catch(er){EZ.jogos=[]}
+ /* zonas ligadas à mão a um jogo criado na app: a grelha ocupa a zona inteira (antes da 2.3.1 ficava com as margens da imagem) */
+ EZ.e.zonas.forEach(z=>{if(z.t==='jogo'&&z.jogo&&!z.imgApp&&!z.auto&&z.g&&String(z.g.area)!=='0,0,1,1'){z.g.area=[0,0,1,1];EZ.sujoInicial=true}});
  const lib=await pdfLib();
  try{EZ.doc=await lib.getDocument({url:await urlMedia(e.pdf)}).promise}catch(err){$('#ezpalco').innerHTML='<p class="msg err">Não foi possível abrir o PDF desta edição.</p>';return}
  $('#ezv').onclick=()=>{if(EZ.sujo&&!$('#ezv').dataset.ok){$('#ezv').dataset.ok=1;$('#ezv').textContent='Sair sem guardar?';return}EZ=null;painelProf()};
@@ -247,7 +249,7 @@ async function editorZonas(e){
  $('#ezdes').onclick=()=>{EZ.desenhar=!EZ.desenhar;EZ.modoTb=false;$('#ezdes').setAttribute('aria-pressed',String(EZ.desenhar));$('#ezdes').classList.toggle('ama',EZ.desenhar);$('#ezpalco').classList.toggle('desenhar',EZ.desenhar)};
 $('#ezg').onclick=guardarEZ;
  window.onbeforeunload=()=>EZ&&EZ.sujo?'':undefined;
- miniaturas();irPag(1);
+ miniaturas();irPag(1);if(EZ.sujoInicial){sujo();aviso('Acertei a grelha dos jogos ligados à mão: confirma e carrega em Guardar.')}
 }
 function sujo(){EZ.sujo=true;const g=$('#ezg');if(g){g.textContent='Guardar •';g.classList.add('ama')}}
 async function guardarEZ(){const g=$('#ezg');g.disabled=true;g.textContent='A guardar…';
@@ -276,6 +278,8 @@ function desenharZonasEd(){
  const pg=$('#ezpg');if(!pg)return;pg.querySelectorAll('.ezz,.eztb').forEach(x=>x.remove());
  EZ.e.zonas.filter(z=>z.p===EZ.pag).forEach(z=>{const d=document.createElement('div');d.className='ezz t-'+z.t+(EZ.sel===z?' sel':'');d.dataset.id=z.id;d.style.cssText=`left:${pct(z.r[0])};top:${pct(z.r[1])};width:${pct(z.r[2])};height:${pct(z.r[3])}`;
   d.innerHTML=`<span class="ezl">${ICONE[z.t]||''} ${esc(z.t==='sondagem'?(z.q||'Sondagem'):z.t==='animacao'?'Animação: '+((ANIMS.find(a=>a[0]===z.a)||[])[1]||''):z.ti||TIPOS_ZONA[z.t])}</span>${EZ.sel===z?'<i class="h nw"></i><i class="h ne"></i><i class="h sw"></i><i class="h se"></i>':''}`;pg.appendChild(d);
+  if(z.t==='jogo'&&z.g){const C=z.j==='sudoku'?9:z.j==='xadrez'?8:((z.g.l||[])[0]||'').length,R=z.j==='sudoku'?9:z.j==='xadrez'?8:(z.g.l||[]).length;
+   if(C&&R){const a=z.g.area||[0,0,1,1],gr=document.createElement('div');gr.className='ezgrid';gr.style.cssText=`left:${pct(a[0])};top:${pct(a[1])};width:${pct(a[2])};height:${pct(a[3])};background-size:${100/C}% ${100/R}%`;d.appendChild(gr)}}
   if(z.t==='artigo'&&z.tb&&(EZ.sel===z||z.anim)){const t=document.createElement('div');t.className='eztb'+(z.anim?' an':'');t.style.cssText=`left:${pct(z.tb[0])};top:${pct(z.tb[1])};width:${pct(z.tb[2])};height:${pct(z.tb[3])}`;t.title='Caixa do título';pg.appendChild(t)}});
 }
 function ligarRato(){
@@ -341,7 +345,9 @@ function ladoEd(){
   <label class="chk"><input type="checkbox" data-k="aberta" ${z.aberta?'checked':''}> Pergunta aberta: os leitores escrevem respostas (com moderação)</label>`;
  if(z.t==='jogo'){const g=z.g||{};
   h+=`<label>Jogo</label><select class="campo" data-k="j">${opt([['sudoku','Sudoku'],['sopa','Sopa de letras'],['cruzadas','Palavras cruzadas'],['xadrez','Xadrez: mate num lance']],z.j||'sudoku')}</select>
-  <label>Jogo criado na app</label><select class="campo" data-k="jogo"><option value="">— nenhum (ler da página) —</option>${(EZ.jogos||[]).filter(j=>j.tipo===(z.j||'sudoku')).map(j=>`<option value="${j.id}"${z.jogo===j.id?' selected':''}>${esc(j.nome||j.tipo)}${j.ed?' (n.º '+j.ed+')':''}</option>`).join('')}</select>${z.jogo?'<p class="msg ok">✓ Ligado a um jogo criado na app: as respostas já estão certas.</p>':''}<label>Nome</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
+  <label>Jogo criado na app</label><select class="campo" data-k="jogo"><option value="">— nenhum (ler da página) —</option>${(EZ.jogos||[]).filter(j=>j.tipo===(z.j||'sudoku')).map(j=>`<option value="${j.id}"${z.jogo===j.id?' selected':''}>${esc(j.nome||j.tipo)}${j.ed?' (n.º '+j.ed+')':''}</option>`).join('')}</select>${z.jogo?`<p class="msg ok">✓ Ligado a um jogo criado na app: as respostas já estão certas.</p>
+  <label>A grelha ocupa</label><select class="campo" data-k="garea"><option value="zona"${!z.imgApp?' selected':''}>a zona inteira (desenhei a zona à volta da grelha / tabuleiro)</option><option value="img"${z.imgApp?' selected':''}>a imagem da app (com margens e coordenadas)</option></select>
+  <p class="nota">As linhas azuis na página mostram onde ficam as casas online: puxa os cantos da zona até baterem certo com a grelha impressa.</p>`:''}<label>Nome</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
   if(z.jogo){}
   else if(z.j==='cruzadas'||z.j==='xadrez')h+='<p class="nota">Este jogo só funcionam online se forem criadas no separador <b>Jogos</b>.</p>';
   else if((z.j||'sudoku')==='sudoku'){const d=(g.d||'').padEnd(81,'0');const sol=resolverSudoku(d.replace(/[^0-9]/g,'0'));
@@ -365,7 +371,8 @@ function ladoEd(){
   if(k==='t'){z.t=el.value;if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
   if(k==='anim'||k==='a'||k==='j'){z[k]=el.value||undefined;if(k==='j')z.g={area:[0,0,1,1]};sujo();desenharZonasEd();return ladoEd()}
   if(k==='aberta'){z.aberta=el.checked;sujo()}
-  if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
+  if(k==='garea'){z.imgApp=el.value==='img';const j=(EZ.jogos||[]).find(x=>x.id===z.jogo);z.g.area=z.imgApp&&j?areaJogo(j):[0,0,1,1];sujo();desenharZonasEd();return ladoEd()}
+  if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);if(!z.imgApp)z.g.area=[0,0,1,1];z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
   if(k==='gd'||k==='gw'||k==='yt')ladoEd()};
  L.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const a=b.dataset.acao;
   if(b.dataset.tirarf!=null){z.fotos.splice(+b.dataset.tirarf,1);sujo();return ladoEd()}
