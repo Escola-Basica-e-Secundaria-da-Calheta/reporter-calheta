@@ -106,7 +106,7 @@ async function ligar(){
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
   db=supa(cl);modo='online';
   const u=(await cl.auth.getSession()).data.session?.user;
-  if(u&&!u.is_anonymous){const ok=await cl.rpc('e_professor');prof=ok.data===true}
+  if(u&&!u.is_anonymous){let ok=await cl.rpc('e_professor');if(ok.error){await sleep(600);ok=await cl.rpc('e_professor')}prof=ok.data===true}
  }catch(e){console.warn('Sem ligação ao Supabase',e);modo='erro';db=local}
 }
 

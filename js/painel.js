@@ -39,9 +39,9 @@ function ecraLogin(){
  $('#lf').onsubmit=async ev=>{ev.preventDefault();const bt=ev.target.querySelector('.grande');bt.disabled=true;m.className='msg';m.textContent='A entrar…';
   if(modo!=='online'){if($('#lp').value.trim().toLowerCase()===CONFIG.pinDemo){LS.set('p2-prof-demo',true);prof=true;return painelProf()}m.className='msg err';m.textContent='Palavra-passe errada.';bt.disabled=false;return}
   try{const r=await db.cl.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(r.error)throw r.error;
-   const ok=await db.cl.rpc('e_professor');if(!ok.data){await db.cl.auth.signOut();await db.cl.auth.signInAnonymously();throw new Error('nao-prof')}
+   const ok=await eProfessor(r.data.session);if(ok===null)throw new Error('ligacao');if(!ok){await db.cl.auth.signOut();await db.cl.auth.signInAnonymously();throw new Error('nao-prof')}
    prof=true;await carregarEdicoes();painelProf()}
-  catch(e){console.warn(e);m.className='msg err';m.textContent=e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
+  catch(e){console.warn(e);m.className='msg err';m.textContent=e.message==='ligacao'?'Entraste, mas não foi possível confirmar a conta de professor. Tenta outra vez daqui a uns segundos.':e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
 }
 
 /* ======================= EDIÇÕES ======================= */
@@ -513,4 +513,15 @@ function novoJogo(){
  q('#jt').onchange=opc;q('#jger').onclick=gerar;opc();
  q('#jf').onsubmit=async ev=>{ev.preventDefault();if(!j)gerar();if(!j)return;j.id=rid();j.nome=q('#jn').value.trim()||({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas'})[j.tipo];j.criado=new Date().toISOString();
   try{const js=await lerJogos();js.push(j);await gravarJogos(js);fecharModal(md);pJogos()}catch(e){console.warn(e);q('#jmsg').className='msg err';q('#jmsg').textContent='Não foi possível guardar.'}};
+}
+
+/* Confirma se a conta é de professor. Logo a seguir a entrar, o pedido pode sair ainda com a sessão anterior (401):
+   chama a função diretamente com o token novo e tenta outra vez. Devolve true, false ou null (sem resposta). */
+async function eProfessor(sess){
+ for(let k=0;k<3;k++){
+  try{const tok=sess&&sess.access_token||(await db.cl.auth.getSession()).data.session?.access_token;
+   const r=await fetch(CONFIG.supabaseUrl+'/rest/v1/rpc/e_professor',{method:'POST',headers:{apikey:CONFIG.supabaseKey,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:'{}'});
+   if(r.ok)return (await r.json())===true;console.warn('e_professor',r.status,await r.text())}catch(e){console.warn(e)}
+  await sleep(600)}
+ return null;
 }
