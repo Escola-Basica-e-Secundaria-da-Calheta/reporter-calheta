@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.3.1';
+const VERSAO='2.3.2';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.3.2','28/11/2026',['Ao desenhar uma zona, escolha rápida do que é: Artigo, Só animação, Sondagem, Jogo ou Áudio/vídeo.','«Só animação» dá movimento a um título, imagem ou desenho, sem comentários nem botões; a animação mostra-se logo no editor ao escolhê-la.']],
  ['2.3.1','28/11/2026',['Jogos: a grelha online alinha com a grelha ou o tabuleiro impresso. Numa zona desenhada à mão, a grelha ocupa a zona inteira; no editor aparecem as linhas da grelha para acertar os cantos.','Opção «A grelha ocupa: a zona inteira / a imagem da app».']],
  ['2.3.0','28/11/2026',['As zonas deixam de ser detetadas automaticamente: marcam-se à mão no editor (＋ Desenhar zona).','Ao desenhar uma zona, o título, o texto e a caixa do título vêm do PDF (podes corrigir).','Os jogos criados no separador Jogos continuam a ligar-se sozinhos ao carregar o PDF.']],
  ['2.2.1','28/11/2026',['A app deteta quando o Supabase deixa de aceitar as sessões (o erro «não autorizada» com a conta certa) e diz como resolver: reiniciar o projeto.','No painel, indicador do estado do servidor (verde/vermelho) com «Verificar outra vez».','Os leitores veem um aviso se as reações e os comentários estiverem em baixo.']],
@@ -123,7 +124,7 @@ const AJUDA_SERVIDOR='O Supabase não está a aceitar as sessões (é um problem
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.3.1');
+  await loadScript('lib/supabase.js?v=2.3.2');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -138,7 +139,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.3.1');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.3.2');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}
