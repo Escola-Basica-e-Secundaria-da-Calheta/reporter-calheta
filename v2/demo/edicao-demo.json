@@ -1,0 +1,297 @@
+{
+ "v": 2,
+ "n": 1,
+ "titulo": "1.º período 2026/2027",
+ "pub": true,
+ "pdf": "demo/jornal-demo.pdf",
+ "pags": 6,
+ "ratio": 1.41508679004214,
+ "zonas": [
+  {
+   "id": "quinze-cagarros-salvos-numa-so-noite",
+   "p": 1,
+   "r": [
+    0.0655,
+    0.2015,
+    0.8696,
+    0.6296
+   ],
+   "t": "artigo",
+   "ti": "Quinze cagarros salvos numa só noite",
+   "s": "",
+   "au": "",
+   "tx": "A Brigada Noturna da escola percorreu a vila e devolveu ao mar as aves desorientadas pelas luzes. Leia a reportagem na página 2.\n\nNesta edição: Hora do Conto · SOS Cagarro · Entrevista à bibliotecária · Desporto escolar · Passatempos\n\nNovidade: este jornal também se lê online, com comentários, votações e jogos.",
+   "tb": [
+    0.0675,
+    0.6116,
+    0.7448,
+    0.0972
+   ],
+   "anim": "surgir"
+  },
+  {
+   "id": "hora-do-conto",
+   "p": 2,
+   "r": [
+    0.0655,
+    0.1133,
+    0.8797,
+    0.3844
+   ],
+   "t": "artigo",
+   "ti": "Hora do Conto",
+   "s": "Acontece na escola",
+   "au": "",
+   "tx": "Ao longo do mês de outubro, realizou-se, na Biblioteca Escolar, a atividade “Hora do Conto”, planificada e dinamizada pela educadora Olga Afonso, com os alunos da Educação Pré-Escolar e das turmas do 1.º e 2.º anos do primeiro ciclo.\n\nFoi explorada a história “A que sabe a Lua?”, que permitiu abordar vários conteúdos, nomeadamente a alimentação saudável, as preferências alimentares, a alimentação de alguns animais e a importância da entreajuda.\n\nApós a leitura e a exploração oral da história, os alunos desenharam, no interior de uma lua, o alimento de que mais gostam, imaginando qual seria o sabor da lua, caso a pudessem provar. No final, foi elaborado um cartaz com todos os desenhos realizados.\n\nCom os alunos da Turma A da Educação Pré-Escolar tem vindo a ser desenvolvido o projeto “Quem conta um conto, acrescenta um ponto”, que conta com a participação das famílias.",
+   "tb": [
+    0.0675,
+    0.1208,
+    0.4199,
+    0.0488
+   ],
+   "anim": "maquina",
+   "fotos": [
+    {
+     "u": "demo/fotos/f0.jpg",
+     "m": "demo/fotos/f0-m.jpg",
+     "l": "A leitura da história"
+    },
+    {
+     "u": "demo/fotos/f1.jpg",
+     "m": "demo/fotos/f1-m.jpg",
+     "l": "Os desenhos dentro da lua"
+    },
+    {
+     "u": "demo/fotos/f2.jpg",
+     "m": "demo/fotos/f2-m.jpg",
+     "l": "O cartaz final"
+    },
+    {
+     "u": "demo/fotos/f3.jpg",
+     "m": "demo/fotos/f3-m.jpg",
+     "l": "Trabalho em grupo"
+    },
+    {
+     "u": "demo/fotos/f4.jpg",
+     "m": "demo/fotos/f4-m.jpg",
+     "l": "Quem conta um conto…"
+    },
+    {
+     "u": "demo/fotos/f5.jpg",
+     "m": "demo/fotos/f5-m.jpg",
+     "l": "As famílias também participaram"
+    }
+   ]
+  },
+  {
+   "id": "alunos-do-11-a-e-b-em-acao-sos-cagarro",
+   "p": 2,
+   "r": [
+    0.0655,
+    0.5071,
+    0.8885,
+    0.3498
+   ],
+   "t": "artigo",
+   "ti": "Alunos do 11.º A e B em Ação: SOS Cagarro",
+   "s": "Acontece na escola",
+   "au": "EQUIPA DO ECO ESCOLAS",
+   "tx": "Na noite de 30 de outubro de 2026, a Brigada Noturna “SOS Cagarro” da nossa escola reuniu nove alunos do 11.º A e B com o objetivo de promover a consciência ambiental e a formação de cidadãos responsáveis.\n\nOs estudantes percorreram áreas estratégicas da vila, conhecidas por serem locais em que os cagarros se desorientam e interrompem a sua longa viagem para o mar. Sob a supervisão dos professores, a iniciativa destacou-se pelo resgate das aves e pelo seu carácter educativo.\n\nA noite culminou com o salvamento de quinze cagarros perdidos, uma vitória para a biodiversidade local e uma experiência transformadora para os alunos envolvidos.",
+   "tb": [
+    0.0675,
+    0.5083,
+    0.8603,
+    0.0862
+   ]
+  },
+  {
+   "id": "a-conversa-com-a-professora-bibliotecari",
+   "p": 3,
+   "r": [
+    0.0655,
+    0.1133,
+    0.8696,
+    0.5867
+   ],
+   "t": "artigo",
+   "ti": "À conversa com a professora bibliotecária",
+   "s": "Entrevista",
+   "au": "CLUBE DE JORNALISMO (9.º B)",
+   "tx": "Há quantos anos trabalha na biblioteca da escola? Há onze anos. Vi passar muitas gerações de leitores e algumas delas já trazem os filhos às nossas atividades.\n\nO que mudou na forma como os alunos leem? Leem em muitos sítios ao mesmo tempo: no papel, no ecrã, em voz alta. O importante é que leiam com gosto e que falem sobre o que leram.\n\nQual é o livro mais requisitado este ano? As aventuras continuam a ganhar, mas a banda desenhada está a subir muito. Os mais novos adoram os livros com animais.\n\nQue conselho daria a quem diz que não gosta de ler? Que ainda não encontrou o livro certo. Venham à biblioteca, contem-nos do que gostam e nós ajudamos a procurar.\n\nUm desejo para este ano letivo? Ter mais alunos a escrever para o jornal. Ler e escrever andam sempre de mãos dadas.\n\nE tu, quantos livros leste este período? Abre o jornal online e vota aqui!",
+   "tb": [
+    0.0675,
+    0.1146,
+    0.8166,
+    0.0862
+   ],
+   "audio": "demo/audio-exemplo.mp3",
+   "anim": "zoom"
+  },
+  {
+   "id": "corta-mato-escolar-fase-escola",
+   "p": 4,
+   "r": [
+    0.0655,
+    0.1179,
+    0.4221,
+    0.4655
+   ],
+   "t": "artigo",
+   "ti": "Corta-Mato Escolar: fase escola",
+   "s": "Desporto escolar",
+   "au": "",
+   "tx": "Mais de cem alunos participaram na fase escola do corta-mato, num percurso traçado à volta do pavilhão. O tempo ajudou e o público não parou de incentivar os atletas.\n\nOs primeiros classificados de cada escalão vão representar a escola na fase de ilha, em janeiro. Parabéns a todos os que terminaram a prova!\n\nA organização agradece aos alunos do curso profissional, que ajudaram a marcar o percurso e a registar os tempos.",
+   "tb": [
+    0.0675,
+    0.1192,
+    0.4147,
+    0.0659
+   ]
+  },
+  {
+   "id": "mega-sprinter-e-mega-salto",
+   "p": 4,
+   "r": [
+    0.5133,
+    0.1179,
+    0.4218,
+    0.4655
+   ],
+   "t": "artigo",
+   "ti": "Mega Sprinter e Mega Salto",
+   "s": "Desporto escolar",
+   "au": "",
+   "tx": "Velocidade e impulsão estiveram em destaque no Mega Sprinter e no Mega Salto. Os alunos correram quarenta metros e mostraram o seu melhor salto em comprimento.\n\nHouve recordes pessoais batidos e muita animação nas bancadas. Os vencedores seguem agora para a fase regional, em São Miguel.\n\nFicam os parabéns aos professores de Educação Física pela organização.",
+   "tb": [
+    0.5153,
+    0.1192,
+    0.3445,
+    0.0659
+   ],
+   "anim": "deslizar"
+  },
+  {
+   "p": 5,
+   "t": "jogo",
+   "j": "sudoku",
+   "ti": "Sudoku",
+   "r": [
+    0.2782,
+    0.1937,
+    0.4441,
+    0.3137
+   ],
+   "g": {
+    "d": "530070000600195000098000060800060003400803001700020006060000280000419005000080079",
+    "area": [
+     0,
+     0,
+     1,
+     1
+    ]
+   },
+   "id": "sudoku"
+  },
+  {
+   "p": 5,
+   "t": "jogo",
+   "j": "sopa",
+   "ti": "Sopa de letras",
+   "r": [
+    0.285,
+    0.6091,
+    0.4304,
+    0.3042
+   ],
+   "g": {
+    "l": [
+     "CFEORVILICLJ",
+     "AUTAUEXZLCJM",
+     "LJQZLSFQQZFB",
+     "HILAMCNASOMN",
+     "ETUAPORRAGAC",
+     "TBAZFLAMIGOU",
+     "AGDHJAPMRMRI",
+     "PDTMOJBOCGLR",
+     "UMELRIZSCJMX",
+     "LJFCNVEZJQAF",
+     "BCUSANBHUMRI",
+     "PVOELBVBQLGE"
+    ],
+    "w": [
+     "CALHETA",
+     "ESCOLA",
+     "CAGARRO",
+     "LIVRO",
+     "JORNAL",
+     "LUA",
+     "MAR",
+     "AMIGO"
+    ],
+    "area": [
+     0,
+     0,
+     1,
+     1
+    ]
+   },
+   "id": "sopa-de-letras"
+  },
+  {
+   "id": "livros-lidos",
+   "p": 3,
+   "r": [
+    0.072,
+    0.703,
+    0.857,
+    0.064
+   ],
+   "t": "sondagem",
+   "q": "E tu, quantos livros leste este período?",
+   "o": [
+    "Nenhum (ainda!)",
+    "1 ou 2",
+    "3 a 5",
+    "Mais de 5"
+   ],
+   "aberta": true
+  },
+  {
+   "id": "cagarro-animado",
+   "p": 2,
+   "r": [
+    0.7097,
+    0.7902,
+    0.1437,
+    0.0499
+   ],
+   "t": "animacao",
+   "a": "balanco"
+  },
+  {
+   "id": "jornal-brilho",
+   "p": 6,
+   "r": [
+    0.11,
+    0.41,
+    0.78,
+    0.075
+   ],
+   "t": "animacao",
+   "a": "brilho"
+  },
+  {
+   "id": "podcast-da-biblioteca",
+   "p": 3,
+   "r": [
+    0.0719,
+    0.4766,
+    0.2849,
+    0.2022
+   ],
+   "t": "media",
+   "ti": "Podcast da biblioteca (exemplo)",
+   "audio": "demo/audio-exemplo.mp3"
+  }
+ ]
+}

@@ -1,0 +1,469 @@
+/* Repórter da Calheta · Participa 2.0 — painel do professor (backoffice) */
+'use strict';
+let PABA=LS.get('p2-aba','edicoes'),PEDS=[];
+const PP=()=>$('#painelprof');
+
+async function painelProf(){
+ const p=PP();p.hidden=false;document.body.classList.add('no-painel');
+ if(!prof)return ecraLogin();
+ try{PEDS=(await db.edicoes()).filter(e=>!e.exemplo)}catch(e){console.warn(e);PEDS=[]}
+ const N=[['edicoes','📰 Edições'],['moderacao','💬 Moderação'],['estat','📊 Estatísticas'],['word','🖼 Fotos do Word'],['profs','👩‍🏫 Professores'],['ajuda','❓ Ajuda']];
+ p.innerHTML=`<header class="pp-top"><a class="logo" href="#">Repórter da Calheta</a><span class="pp-et">Painel do professor</span><span class="pp-v">Participa ${VERSAO}${modo!=='online'?' · demonstração':''}</span>
+  <span class="pp-d"><a class="btn sm" href="#">Ver o jornal</a><button class="btn sm" id="psair">Terminar sessão</button></span></header>
+  <nav class="pp-tabs" role="tablist">${N.map(([k,t])=>`<button role="tab" data-aba="${k}" aria-selected="${PABA===k}" class="${PABA===k?'on':''}">${t}<span class="pp-n" data-n="${k}"></span></button>`).join('')}</nav>
+  ${modo==='erro'?'<p class="pp-erro">⚠️ Sem ligação ao Supabase: o que fizeres agora fica só neste browser (modo de demonstração). Verifica a internet e recarrega a página.</p>':''}<section class="pp-corpo" id="pane"></section>`;
+ $('.pp-tabs').onclick=ev=>{const b=ev.target.closest('[data-aba]');if(!b)return;PABA=b.dataset.aba;LS.set('p2-aba',PABA);$$('.pp-tabs button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',String(x===b))});abrirAba()};
+ $('#psair').onclick=async()=>{if(modo==='online'){try{await db.cl.auth.signOut();await db.cl.auth.signInAnonymously()}catch(e){}}else LS.set('p2-prof-demo',false);prof=false;painelProf()};
+ abrirAba();contarPendentes();
+}
+const pane=()=>$('#pane');
+function abrirAba(){const f={edicoes:pEdicoes,moderacao:pModeracao,estat:pEstat,word:()=>pWord(),profs:pProfs,ajuda:pAjuda}[PABA]||pEdicoes;f()}
+async function contarPendentes(){try{const ns=PEDS.map(e=>e.n);const l=(await db.comentarios({estados:['pendente','retido']})).filter(c=>ns.includes(c.ed));const el=$('[data-n="moderacao"]');if(el)el.textContent=l.length?l.length:''}catch(e){}}
+
+/* ---------- entrar ---------- */
+function ecraLogin(){
+ PP().innerHTML=`<header class="pp-top"><a class="logo" href="#">Repórter da Calheta</a><span class="pp-v">Participa ${VERSAO}</span></header>
+ <div class="login"><form class="lcard" id="lf"><span class="etq">Painel do professor</span><h1>Bem-vindo<br>à redação</h1><p class="nota">Entra com a conta de professor do jornal.</p>
+ ${modo==='online'?`<label for="le">Email</label><input class="campo" id="le" type="email" autocomplete="username" required><label for="lp">Palavra-passe</label>`:`<p class="aviso-demo">Modo de demonstração: a palavra-passe é <b>${CONFIG.pinDemo}</b>.</p><label for="lp">Palavra-passe</label>`}
+ <div class="pw"><input class="campo" id="lp" type="password" autocomplete="current-password" required><button type="button" class="mostrar" id="lmostrar">Mostrar</button></div>
+ <button class="btn pri grande">Entrar</button>${modo==='online'?'<button type="button" class="lnk" id="lesq">Esqueci-me da palavra-passe</button>':''}<p class="msg" role="status" id="lm"></p></form>
+ <div class="lajuda"><h2>No painel podes</h2><ul class="vist">
+ <li><b>Carregar o PDF</b> de cada edição: a app encontra os artigos sozinha e tu só acertas as zonas</li>
+ <li><b>Marcar artigos</b> para comentar, reagir com emojis, partilhar e ver mais fotos</li>
+ <li><b>Criar sondagens</b>, pôr os <b>jogos</b> a funcionar online, <b>animar títulos</b> e juntar <b>áudio ou vídeo</b></li>
+ <li><b>Moderar</b> os comentários antes de aparecerem</li><li><b>Ver o que a escola lê</b> nas estatísticas</li><li>Tirar as <b>fotos dos documentos Word</b></li></ul>
+ <p class="nota">Não tens conta? Pede a um professor do jornal para te acrescentar em <b>Professores</b>.</p><p><a href="#">← Voltar ao jornal</a></p></div></div>`;
+ $('#lmostrar').onclick=()=>{const i=$('#lp');i.type=i.type==='password'?'text':'password';$('#lmostrar').textContent=i.type==='password'?'Mostrar':'Esconder'};
+ const m=$('#lm');
+ const esq=$('#lesq');if(esq)esq.onclick=async()=>{const em=$('#le').value.trim();if(!em){m.className='msg err';m.textContent='Escreve primeiro o teu email.';return}try{await db.cl.auth.resetPasswordForEmail(em,{redirectTo:CONFIG.base+'#painel'});m.className='msg ok';m.textContent='Enviámos um email com a ligação para mudar a palavra-passe.'}catch(e){m.className='msg err';m.textContent='Não foi possível enviar o email.'}};
+ $('#lf').onsubmit=async ev=>{ev.preventDefault();const bt=ev.target.querySelector('.grande');bt.disabled=true;m.className='msg';m.textContent='A entrar…';
+  if(modo!=='online'){if($('#lp').value.trim().toLowerCase()===CONFIG.pinDemo){LS.set('p2-prof-demo',true);prof=true;return painelProf()}m.className='msg err';m.textContent='Palavra-passe errada.';bt.disabled=false;return}
+  try{const r=await db.cl.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});if(r.error)throw r.error;
+   const ok=await db.cl.rpc('e_professor');if(!ok.data){await db.cl.auth.signOut();await db.cl.auth.signInAnonymously();throw new Error('nao-prof')}
+   prof=true;await carregarEdicoes();painelProf()}
+  catch(e){console.warn(e);m.className='msg err';m.textContent=e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
+}
+
+/* ======================= EDIÇÕES ======================= */
+function resumoZonas(e){const c={};(e.zonas||[]).forEach(z=>c[z.t]=(c[z.t]||0)+1);return Object.entries(c).map(([t,n])=>`${n} ${({artigo:n===1?'artigo':'artigos',sondagem:n===1?'sondagem':'sondagens',jogo:n===1?'jogo':'jogos',animacao:n===1?'animação':'animações',media:'áudio/vídeo'})[t]}`).join(' · ')||'sem zonas marcadas'}
+function pEdicoes(){
+ const l=PEDS.slice().sort((a,b)=>b.n-a.n);
+ pane().innerHTML=`<div class="pp-cab"><div><h2>Edições</h2><p class="nota">Carrega o PDF exportado do Canva (<b>PDF Padrão</b>, com o texto como texto). A app encontra os artigos, os títulos e os jogos; depois acertas as zonas e pões no ar.</p></div>
+ <button class="btn pri" id="nova">＋ Nova edição a partir do PDF</button><input type="file" id="fpdf" accept="application/pdf,.pdf" hidden></div>
+ <div class="msg" id="em" role="status"></div>
+ <div class="eds">${l.length?l.map(e=>`<article class="edc"><div class="edc-i"><b>N.º ${e.n}</b> <span class="est ${e.pub===false?'r':'a'}">${e.pub===false?'Rascunho':'No ar'}</span><div>${esc(e.titulo||'')}</div><div class="nota">${e.pags||'?'} páginas · ${resumoZonas(e)}</div></div>
+  <div class="edc-b"><button class="btn sm pri" data-ed="${e.n}">✏️ Marcar zonas</button>${e.pub===false?`<button class="btn sm ama" data-pub="${e.n}">Pôr no ar</button>`:`<button class="btn sm" data-tirar="${e.n}">Tirar do ar</button>`}
+  <a class="btn sm" href="#n${e.n}">Ver</a><button class="btn sm" data-trocar="${e.n}">Trocar o PDF</button><button class="btn sm perigo" data-apagar="${e.n}">Apagar</button></div></article>`).join(''):'<p class="vazio">Ainda não há edições na versão nova. Começa por <b>Nova edição a partir do PDF</b>.</p>'}</div>`;
+ const fi=$('#fpdf');let trocar=null;
+ $('#nova').onclick=()=>{trocar=null;fi.value='';fi.click()};
+ fi.onchange=()=>{const f=fi.files[0];if(f)(trocar?trocarPDF(trocar,f):novaEdicao(f))};
+ pane().querySelector('.eds').onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset,m=$('#em');
+  if(d.ed)return editorZonas(PEDS.find(e=>e.n===+d.ed));
+  if(d.trocar){trocar=+d.trocar;fi.value='';fi.click();return}
+  if(d.pub||d.tirar){const e=PEDS.find(x=>x.n===+(d.pub||d.tirar));if(d.pub&&!(e.zonas||[]).length&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Sem zonas marcadas: pôr na mesma?';return}
+   e.pub=!!d.pub;b.disabled=true;try{await db.guardarEdicao(e);await carregarEdicoes();m.className='msg ok';m.textContent=d.pub?`A edição n.º ${e.n} está no ar.`:`A edição n.º ${e.n} voltou a rascunho.`}catch(err){console.warn(err);m.className='msg err';m.textContent='Não foi possível guardar.'}pEdicoes();return}
+  if(d.apagar){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Tocar outra vez para apagar';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent='Apagar'}},4000);return}
+   try{await db.apagarEdicao(+d.apagar);PEDS=PEDS.filter(e=>e.n!==+d.apagar);await carregarEdicoes();pEdicoes()}catch(err){m.className='msg err';m.textContent='Não foi possível apagar.'}}};
+}
+
+async function novaEdicao(file){
+ const m=$('#em');m.className='msg';
+ try{
+  const buf=await file.arrayBuffer();m.textContent='A ler o PDF…';
+  const an=await analisarPDF(buf.slice(0),(i,n)=>{m.textContent=`A ler o PDF: página ${i} de ${n}…`});
+  let usados=PEDS.map(e=>e.n);if(modo==='online'){try{usados=await db.numerosUsados()}catch(e){}}
+  const sug=an.info.n&&!usados.includes(+an.info.n)?+an.info.n:Math.max(0,...usados)+1;
+  const c={};an.zonas.forEach(z=>{const k=z.t==='jogo'?z.j:z.t;c[k]=(c[k]||0)+1});
+  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b> e encontrei <b>${c.artigo||0} artigos</b>${c.sudoku?`, <b>${c.sudoku} sudoku</b>`:''}${c.sopa?`, <b>${c.sopa} sopa de letras</b>`:''}. A seguir podes acertar tudo.</p>
+   <label for="nn">Número da edição</label><input class="campo" id="nn" type="number" min="1" value="${sug}" required><p class="nota">${usados.length?'Números já usados (incluindo a versão antiga): '+usados.sort((a,b)=>a-b).join(', '):''}</p>
+   <label for="nt">Período</label><input class="campo" id="nt" value="${esc(an.info.titulo||'')}" placeholder="1.º período ${anoLetivo()}" list="nts"><datalist id="nts">${[1,2,3].map(i=>`<option value="${i}.º período ${anoLetivo()}">`).join('')}</datalist>
+   <div class="acoes"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn pri">Criar e marcar zonas</button></div><p class="msg" role="status"></p></form>`);
+  md.querySelector('#nf').onsubmit=async ev=>{ev.preventDefault();const mm=md.querySelector('.msg'),bt=md.querySelector('.btn.pri');const n=+md.querySelector('#nn').value;
+   if(usados.includes(n)){mm.className='msg err';mm.textContent='Esse número já existe. Escolhe outro (ou apaga a edição antiga).';return}
+   bt.disabled=true;mm.className='msg';mm.textContent='A enviar o PDF ('+(file.size/1048576).toFixed(1).replace('.',',')+' MB)…';
+   try{const url=await db.subir(new Blob([buf],{type:'application/pdf'}),'pdf');
+    const e={v:2,n,titulo:md.querySelector('#nt').value.trim(),pub:false,pdf:url,pags:an.pags,ratio:an.ratio,criada:new Date().toISOString(),zonas:an.zonas};
+    await db.guardarEdicao(e);PEDS.push(e);await carregarEdicoes();fecharModal(md);editorZonas(e)}
+   catch(err){console.warn(err);mm.className='msg err';mm.textContent='Não foi possível guardar: '+(err.message||err);bt.disabled=false}};
+  m.textContent='';
+ }catch(err){console.warn(err);m.className='msg err';m.textContent='Não foi possível ler este PDF. Exporta do Canva em «PDF Padrão» e tenta outra vez.'}
+}
+async function trocarPDF(n,file){
+ const e=PEDS.find(x=>x.n===n),m=$('#em');m.className='msg';m.textContent='A enviar o PDF novo…';
+ try{const buf=await file.arrayBuffer();const lib=await pdfLib(),d=await lib.getDocument({data:buf.slice(0)}).promise;const np=d.numPages;d.destroy();
+  const ant=e.pdf;e.pdf=await db.subir(new Blob([buf],{type:'application/pdf'}),'pdf');e.pags=np;e.zonas=(e.zonas||[]).filter(z=>z.p<=np);await db.guardarEdicao(e);db.apagarFicheiro(ant).catch(()=>{});
+  await carregarEdicoes();m.className='msg ok';m.textContent='PDF trocado. As zonas ficaram onde estavam: confirma se ainda batem certo.';pEdicoes()}
+ catch(err){console.warn(err);m.className='msg err';m.textContent='Não foi possível trocar o PDF.'}
+}
+
+/* ======================= LEITURA DO PDF E DETEÇÃO AUTOMÁTICA ======================= */
+async function lerPagina(doc,i,lib){
+ const pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),W=vp.width,H=vp.height,tc=await pg.getTextContent(),O=lib.OPS;
+ const its=tc.items.filter(t=>t.str&&t.str.trim()).map(t=>{const T=lib.Util.transform(vp.transform,t.transform),h=Math.hypot(T[2],T[3])||Math.abs(t.transform[3]);return {s:t.str,x:T[4],y:T[5],h,w:t.width,f:t.fontName}});
+ /* caracteres soltos (para os jogos): cada letra com a sua posição */
+ const ch=[];its.forEach(t=>{const s=t.s.replace(/\s+$/,'');if(!s||s.length>40)return;const n=s.length,cw=t.w/n;for(let k=0;k<n;k++){const c=s[k];if(/\S/.test(c))ch.push({c,x:t.x+cw*(k+.5),y:t.y-t.h*.35,h:t.h,solo:s.trim().length===1})}});
+ const L=[];let c=null;
+ for(const t of its){
+  if(c&&Math.abs(t.y-c.y)<c.h*.45&&Math.abs(t.h-c.h)<c.h*.2&&t.x>c.x0-c.h&&t.x<c.x1+c.h*3){const gap=t.x-c.x1;c.s+=(gap>c.h*.12&&!/\s$/.test(c.s)&&!/^\s/.test(t.s)?' ':'')+t.s;c.x1=Math.max(c.x1,t.x+t.w)}
+  else{c={s:t.s,x0:t.x,x1:t.x+t.w,y:t.y,h:t.h,f:t.f};L.push(c)}
+ }
+ const imgs=[];
+ try{const ops=await pg.getOperatorList();const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];let m=[1,0,0,1,0,0];const st=[];
+  for(let k=0;k<ops.fnArray.length;k++){const f=ops.fnArray[k],a=ops.argsArray[k];
+   if(f===O.save)st.push(m.slice());else if(f===O.restore)m=st.pop()||[1,0,0,1,0,0];else if(f===O.transform)m=mul(m,a);
+   else if(f===O.paintFormXObjectBegin){st.push(m.slice());if(a&&a[0])m=mul(m,a[0])}else if(f===O.paintFormXObjectEnd)m=st.pop()||[1,0,0,1,0,0];
+   else if(f===O.paintImageXObject||f===O.paintJpegXObject||f===O.paintInlineImageXObject||f===O.paintImageXObjectRepeat){
+    const pts=[[0,0],[1,0],[0,1],[1,1]].map(([u,v])=>vp.convertToViewportPoint(m[0]*u+m[2]*v+m[4],m[1]*u+m[3]*v+m[5]));
+    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),b=[Math.max(0,Math.min(...xs)),Math.max(0,Math.min(...ys)),Math.min(W,Math.max(...xs)),Math.min(H,Math.max(...ys))];
+    const ar=(b[2]-b[0])*(b[3]-b[1])/(W*H);if(ar>.006&&ar<.92)imgs.push(b)}}}catch(e){console.warn(e)}
+ pg.cleanup();
+ const junta=t=>{const tk=t.trim().split(/\s+/);if(tk.length>=4&&tk.filter(x=>x.length<=2).length>=tk.length*.7)return t.trim().split(/\s{2,}/).map(w=>w.replace(/\s/g,'')).join(' ');return t.replace(/\s+/g,' ').trim()};
+ return {n:i,W,H,linhas:L.map(l=>Object.assign(l,{s:junta(l.s)})).filter(l=>l.s),imgs,ch};
+}
+async function analisarPDF(buf,prog){
+ const lib=await pdfLib(),doc=await lib.getDocument({data:buf}).promise,P=[];
+ for(let i=1;i<=doc.numPages;i++){if(prog)prog(i,doc.numPages);P.push(await lerPagina(doc,i,lib))}
+ const ratio=P[0]?P[0].H/P[0].W:1.414;doc.destroy();
+ const capa=P[0]?P[0].linhas.map(l=>l.s).join(' \n '):'';
+ const info={n:(capa.match(/n\.?\s*[º°o]\s*(\d{1,3})\b/i)||[])[1],titulo:periodoDe(capa)||((capa.match(new RegExp(`((?:${MESES_RE})\\s*(?:de\\s*)?\\d{4})`,'i'))||[])[1]||'')};
+ return {info,pags:P.length,ratio,zonas:detetarZonas(P),P};
+}
+function estatTexto(P){
+ const hist={},freq={};P.forEach(p=>{const vis=new Set();p.linhas.forEach(l=>{const k=Math.round(l.h*2)/2;hist[k]=(hist[k]||0)+l.s.length;const n=norm(l.s);if(!vis.has(n)){vis.add(n);freq[n]=(freq[n]||0)+1}})});
+ const corpo=Number((Object.entries(hist).sort((a,b)=>b[1]-a[1])[0]||[10])[0])||10;return {corpo,freq};
+}
+function detetarZonas(P,soPag){
+ const {corpo,freq}=estatTexto(P),T=corpo*1.55,zonas=[],ids=new Set();let ultSec='';
+ const repetida=s=>P.length>3&&freq[norm(s)]>=Math.max(3,P.length*.3);
+ const uid=b=>{let id=slug(b),k=2;while(ids.has(id))id=slug(b).slice(0,36)+'-'+k++;ids.add(id);return id};
+ for(const p of P){
+  if(soPag&&p.n!==soPag)continue;
+  const W=p.W,H=p.H,jogos=detetarJogos(p,P);
+  jogos.forEach(j=>{j.id=uid(j.ti);zonas.push(j)});
+  const dentro=(x,y)=>jogos.some(j=>x>=j.r[0]*W-4&&x<=(j.r[0]+j.r[2])*W+4&&y>=j.r[1]*H-4&&y<=(j.r[1]+j.r[3])*H+4);
+  const lixo=l=>/^\d{1,3}$/.test(l.s)||/^p[áa]g(ina)?\.?\s*(\d+|\[n\])$/i.test(l.s)||/rep[óo]rter da calheta/i.test(l.s)||repetida(l.s)||((l.y<H*.075||l.y>H*.95)&&l.h<corpo*1.4)||dentro((l.x0+l.x1)/2,l.y-l.h/2);
+  const Ls=p.linhas.filter(l=>!lixo(l));
+  /* títulos */
+  const tits=[];
+  for(const l of Ls){if(l.h>=T&&/\p{L}/u.test(l.s)&&palavras(l.s)<=18){const u=tits[tits.length-1];
+   if(u&&Math.abs(l.h-u.h)<u.h*.2&&l.y-u.y>0&&l.y-u.y<l.h*1.9&&u.lin===Ls.indexOf(l)-1){u.s+=' '+l.s;u.b=[Math.min(u.b[0],l.x0),u.b[1],Math.max(u.b[2],l.x1),l.y+l.h*.25];u.y=l.y;u.lin++;continue}
+   tits.push({s:l.s,h:l.h,y:l.y,b:[l.x0,l.y-l.h*.95,l.x1,l.y+l.h*.25],lin:Ls.indexOf(l)})}}
+  for(let k=tits.length-1;k>=0;k--){const t=tits[k];if(/rep[óo]rter da calheta/i.test(t.s)){tits.splice(k,1);continue}
+   const j=jogos.find(j=>{const jt=j.r[1]*H,jx0=j.r[0]*W,jx1=(j.r[0]+j.r[2])*W;return jt>t.b[3]-2&&jt-t.b[3]<H*.12&&jx1>t.b[0]&&jx0<t.b[2]+W*.4});
+   if(j){if(j.ti==='Sudoku'||j.ti==='Sopa de letras')j.ti=t.s;tits.splice(k,1)}}
+  if(!tits.length)continue;
+  /* colunas: títulos lado a lado dividem a página; títulos empilhados usam a largura toda */
+  tits.forEach(t=>{t.top=t.b[1];t.cx=(t.b[0]+t.b[2])/2;t.col=[0,W]});
+  tits.forEach(t=>{const lado=tits.filter(o=>Math.abs(o.top-t.top)<H*.12).sort((a,b)=>a.cx-b.cx);if(lado.length>1){const k=lado.indexOf(t);t.col=[k?(lado[k-1].cx+t.cx)/2:0,k<lado.length-1?(t.cx+lado[k+1].cx)/2:W]}});
+  const dono=(cx,cy)=>{let best=null;for(const t of tits){if(cx<t.col[0]||cx>t.col[1])continue;if(cy<t.top-H*.035)continue;if(!best||t.top>best.top)best=t}return best};
+  tits.forEach(t=>{t.box=t.b.slice();t.L=[];t.au='';t.s2=''});
+  const titLin=new Set(tits.map(t=>t.lin));
+  Ls.forEach((l,k)=>{if(l.h>=T&&tits.some(t=>t.s.includes(l.s)))return;const cx=(l.x0+l.x1)/2,cy=l.y-l.h/2;
+   /* etiqueta da secção logo acima do título */
+   const abaixo=tits.find(t=>t.top>l.y-l.h&&t.top-l.y<l.h*2.6&&cx>=t.b[0]-W*.05&&cx<=t.b[2]+W*.3);
+   if(abaixo&&palavras(l.s)<=4&&!abaixo.s2&&l.s===l.s.toUpperCase()&&/\p{L}{3}/u.test(l.s)){abaixo.s2=l.s;return}
+   const t=dono(cx,cy);if(!t)return;
+   const m=l.s.match(/^(texto|textos|por|reportagem|entrevista|autor(?:a|es|as)?)\s*(?:de|:|-|–)\s*(.+)$/i);if(m&&palavras(l.s)<=14){t.au=(t.au?t.au+', ':'')+m[2]}
+   else if(palavras(l.s)<=6&&l.s===l.s.toUpperCase()&&l.h<T&&!t.au&&Math.abs(l.y-t.y)<l.h*4&&/\p{L}{3}/u.test(l.s))t.au=l.s;
+   else t.L.push(l);
+   t.box=[Math.min(t.box[0],l.x0),Math.min(t.box[1],l.y-l.h),Math.max(t.box[2],l.x1),Math.max(t.box[3],l.y+l.h*.3)]});
+  p.imgs.forEach(b=>{const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;if(dentro(cx,cy))return;const t=dono(cx,cy)||dono(cx,b[3]);if(!t)return;t.box=[Math.min(t.box[0],b[0]),Math.min(t.box[1],b[1]),Math.max(t.box[2],b[2]),Math.max(t.box[3],b[3])]});
+  for(const t of tits){
+   const pad=W*.006,bx=[Math.max(0,t.box[0]-pad),Math.max(0,t.box[1]-pad),Math.min(W,t.box[2]+pad),Math.min(H,t.box[3]+pad)];
+   const r=[bx[0]/W,bx[1]/H,(bx[2]-bx[0])/W,(bx[3]-bx[1])/H].map(v=>Math.round(v*10000)/10000);
+   const tb=[t.b[0]/W-.004,t.b[1]/H-.003,(t.b[2]-t.b[0])/W+.008,(t.b[3]-t.b[1])/H+.006].map(v=>Math.round(Math.max(0,v)*10000)/10000);
+   const ti=t.s.replace(/\s+/g,' ').trim();
+   if(r[2]*r[3]<.004)continue;
+   if(t.s2)ultSec=t.s2.charAt(0)+t.s2.slice(1).toLowerCase();
+   zonas.push({id:uid(ti),p:p.n,r,t:'artigo',ti,s:p.n>1?ultSec:'',au:t.au.replace(/\s+/g,' ').trim(),tx:juntarTexto(t.L),tb,auto:true});
+  }
+ }
+ return zonas;
+}
+function juntarTexto(L){let out='',prev=null;for(const l of L){if(prev){const gap=Math.abs(l.y-prev.y);const novo=gap>prev.h*1.9||(l.y<prev.y-prev.h);if(/-$/.test(out)&&/^\p{Ll}/u.test(l.s)&&!novo)out=out.slice(0,-1);else out+=novo?'\n\n':' '}out+=l.s;prev=l}return out.replace(/ +/g,' ').trim()}
+
+/* jogos: sudoku (dígitos numa grelha 9×9) e sopa de letras (letras maiúsculas em grelha) */
+function agrupar(vals,tol){const s=vals.slice().sort((a,b)=>a-b),g=[];for(const v of s){const u=g[g.length-1];if(u&&v-u.m<=tol){u.v.push(v);u.m=u.v.reduce((a,b)=>a+b,0)/u.v.length}else g.push({v:[v],m:v})}return g.map(x=>x.m)}
+function detetarJogos(p,P){
+ const out=[],W=p.W,H=p.H;
+ /* sudoku */
+ let dig=p.ch.filter(c=>c.solo&&/[1-9]/.test(c.c));
+ if(dig.length>=17){
+  const hm=dig.map(d=>d.h).sort((a,b)=>a-b)[Math.floor(dig.length/2)];
+  for(let k=0;k<3;k++)dig=dig.filter(d=>(dig.some(o=>o!==d&&Math.abs(o.y-d.y)<hm*.5)||dig.some(o=>o!==d&&Math.abs(o.x-d.x)<hm*.5))&&dig.some(o=>o!==d&&Math.hypot(o.x-d.x,o.y-d.y)<hm*6));
+  const xs=agrupar(dig.map(d=>d.x),hm*.5),ys=agrupar(dig.map(d=>d.y),hm*.5);
+  if(xs.length>=7&&xs.length<=9&&ys.length>=7&&ys.length<=9){
+   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),cw=(x1-x0)/8,chh=(y1-y0)/8;
+   if(cw>hm*.9&&chh>hm*.9&&Math.abs(cw-chh)<Math.max(cw,chh)*.35){
+    const g=Array(81).fill(0);let ok=0;dig.forEach(d=>{const c=Math.round((d.x-x0)/cw),r=Math.round((d.y-y0)/chh);if(c>=0&&c<9&&r>=0&&r<9&&Math.abs(d.x-(x0+c*cw))<cw*.3&&Math.abs(d.y-(y0+r*chh))<chh*.3){g[r*9+c]=+d.c;ok++}});
+    if(ok>=17&&ok>=dig.length*.85){const gx=x0-cw/2,gy=y0-chh/2;
+     out.push({p:p.n,t:'jogo',j:'sudoku',ti:'Sudoku',r:[gx/W,gy/H,cw*9/W,chh*9/H].map(v=>Math.round(v*10000)/10000),g:{d:g.join(''),area:[0,0,1,1]},auto:true})}}}
+ }
+ /* sopa de letras */
+ const let_=p.ch.filter(c=>/[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(c.c));
+ if(let_.length>=49){
+  const hm=let_.map(d=>d.h).sort((a,b)=>a-b)[Math.floor(let_.length/2)];
+  const rows=agrupar(let_.map(c=>c.y),hm*.35).map(y=>({y,c:let_.filter(c=>Math.abs(c.y-y)<hm*.35).sort((a,b)=>a.x-b.x)})).filter(r=>r.c.length>=6);
+  /* procura uma sequência de linhas com o mesmo número de letras e espaçamento regular */
+  let best=null;
+  for(let i=0;i<rows.length;i++){const n=rows[i].c.length;let j=i;while(j+1<rows.length&&Math.abs(rows[j+1].c.length-n)<=1&&rows[j+1].y-rows[j].y<hm*2.6)j++;const k=j-i+1;if(k>=6&&(!best||k*n>best.k*best.n))best={i,j,k,n}}
+  if(best){const R=rows.slice(best.i,best.j+1),pts=R.flatMap(r=>r.c);const xs=agrupar(pts.map(c=>c.x),hm*.4);
+   if(xs.length>=6&&xs.length<=30){const C=xs.length,x0=xs[0],x1=xs[C-1],cw=(x1-x0)/(C-1),y0=R[0].y,y1=R[R.length-1].y,chh=(y1-y0)/(R.length-1);
+    const lin=R.map(r=>{const a=Array(C).fill('·');r.c.forEach(c=>{const k=Math.round((c.x-x0)/cw);if(k>=0&&k<C)a[k]=norm(c.c).toUpperCase()});return a.join('')});
+    const gx=x0-cw/2,gy=y0-chh/2,gw=cw*C,gh=chh*R.length;
+    /* palavras: as que aparecem na página fora da grelha e que existem na grelha */
+    const fora=p.linhas.filter(l=>!(l.y>gy&&l.y<gy+gh+chh&&l.x0>gx-cw&&l.x1<gx+gw+cw)).map(l=>l.s).join(' ');
+    const cand=[...new Set(norm(fora).toUpperCase().split(/[^A-Z]+/).filter(w=>w.length>=3))];
+    const w=cand.filter(x=>naGrelha(lin,x));
+    out.push({p:p.n,t:'jogo',j:'sopa',ti:'Sopa de letras',r:[gx/W,gy/H,gw/W,gh/H].map(v=>Math.round(v*10000)/10000),g:{l:lin,w,area:[0,0,1,1]},auto:true})}}
+ }
+ return out;
+}
+function naGrelha(L,w){const R=L.length,C=L[0]?L[0].length:0,D=[[0,1],[1,0],[1,1],[1,-1],[0,-1],[-1,0],[-1,-1],[-1,1]];
+ for(let r=0;r<R;r++)for(let c=0;c<C;c++){if(L[r][c]!==w[0])continue;for(const[dr,dc]of D){let k=1;for(;k<w.length;k++){const rr=r+dr*k,cc=c+dc*k;if(rr<0||cc<0||rr>=R||cc>=C||L[rr][cc]!==w[k])break}if(k===w.length)return true}}return false}
+
+/* ======================= EDITOR DE ZONAS ======================= */
+let EZ=null; // {e, doc, pag, sel, sujo, P:{}}
+async function editorZonas(e){
+ if(!e)return;
+ const p=PP();p.innerHTML=`<div class="ez"><header class="ez-top"><button class="btn sm" id="ezv">← Edições</button><b>N.º ${e.n}</b><input class="campo ez-tit" id="ezt" value="${esc(e.titulo||'')}" aria-label="Período" placeholder="Período">
+  <span class="ez-nav"><button class="btn sm ic" id="ezant" aria-label="Página anterior">‹</button><span id="ezpag">–</span><button class="btn sm ic" id="ezseg" aria-label="Página seguinte">›</button></span>
+  <button class="btn sm" id="ezdes" aria-pressed="false">＋ Desenhar zona</button><button class="btn sm" id="ezdet">🔍 Detetar nesta página</button>
+  <span class="ez-d"><a class="btn sm" href="#n${e.n}" target="_blank">Ver no jornal ↗</a><button class="btn sm pri" id="ezg">Guardar</button></span></header>
+  <div class="ez-meio"><nav class="ez-mini" id="ezmini" aria-label="Páginas"></nav><div class="ez-palco" id="ezpalco"><div class="carrega"><span class="roda"></span>A abrir o PDF…</div></div><aside class="ez-lado" id="ezlado"></aside></div></div>`;
+ EZ={e:JSON.parse(JSON.stringify(e)),orig:e,doc:null,pag:1,sel:null,sujo:false,P:{},desenhar:false,modoTb:false};
+ const lib=await pdfLib();
+ try{EZ.doc=await lib.getDocument({url:await urlMedia(e.pdf)}).promise}catch(err){$('#ezpalco').innerHTML='<p class="msg err">Não foi possível abrir o PDF desta edição.</p>';return}
+ $('#ezv').onclick=()=>{if(EZ.sujo&&!$('#ezv').dataset.ok){$('#ezv').dataset.ok=1;$('#ezv').textContent='Sair sem guardar?';return}EZ=null;painelProf()};
+ $('#ezt').oninput=()=>{EZ.e.titulo=$('#ezt').value;sujo()};
+ $('#ezant').onclick=()=>irPag(EZ.pag-1);$('#ezseg').onclick=()=>irPag(EZ.pag+1);
+ $('#ezdes').onclick=()=>{EZ.desenhar=!EZ.desenhar;EZ.modoTb=false;$('#ezdes').setAttribute('aria-pressed',String(EZ.desenhar));$('#ezdes').classList.toggle('ama',EZ.desenhar);$('#ezpalco').classList.toggle('desenhar',EZ.desenhar)};
+ $('#ezdet').onclick=detetarPagina;$('#ezg').onclick=guardarEZ;
+ window.onbeforeunload=()=>EZ&&EZ.sujo?'':undefined;
+ miniaturas();irPag(1);
+}
+function sujo(){EZ.sujo=true;const g=$('#ezg');if(g){g.textContent='Guardar •';g.classList.add('ama')}}
+async function guardarEZ(){const g=$('#ezg');g.disabled=true;g.textContent='A guardar…';
+ try{EZ.e.pags=EZ.doc.numPages;await db.guardarEdicao(EZ.e);Object.assign(EZ.orig,EZ.e);await carregarEdicoes();EZ.sujo=false;g.textContent='Guardado ✓';g.classList.remove('ama');setTimeout(()=>{if(g.isConnected&&!EZ.sujo)g.textContent='Guardar'},2000)}
+ catch(e){console.warn(e);g.textContent='Erro: tentar outra vez';aviso('Não foi possível guardar: '+(e.message||e),'err')}g.disabled=false}
+async function miniaturas(){
+ const nav=$('#ezmini'),N=EZ.doc.numPages;nav.innerHTML=Array.from({length:N},(_,i)=>`<button data-p="${i+1}" class="${i+1===EZ.pag?'on':''}"><img alt=""><span>${i+1}<em data-c="${i+1}"></em></span></button>`).join('');
+ nav.onclick=ev=>{const b=ev.target.closest('[data-p]');if(b)irPag(+b.dataset.p)};contarMini();
+ for(let i=1;i<=N;i++){if(!EZ||!nav.isConnected)return;try{const pg=await EZ.doc.getPage(i),vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:110/vp0.width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;const im=nav.querySelector(`[data-p="${i}"] img`);if(im)im.src=c.toDataURL('image/jpeg',.7)}catch(e){}}
+}
+function contarMini(){$$('#ezmini [data-c]').forEach(el=>{const n=EZ.e.zonas.filter(z=>z.p===+el.dataset.c).length;el.textContent=n?' · '+n:''})}
+async function irPag(n){
+ if(!EZ)return;const N=EZ.doc.numPages;n=Math.max(1,Math.min(N,n));EZ.pag=n;if(EZ.sel&&EZ.sel.p!==n)EZ.sel=null;
+ $('#ezpag').textContent=n+' / '+N;$$('#ezmini [data-p]').forEach(b=>b.classList.toggle('on',+b.dataset.p===n));const a=$(`#ezmini [data-p="${n}"]`);if(a)a.scrollIntoView({block:'nearest'});
+ const palco=$('#ezpalco'),pg=await EZ.doc.getPage(n),vp0=pg.getViewport({scale:1});
+ const maxW=palco.clientWidth-30,maxH=palco.clientHeight-30,s=Math.min(maxW/vp0.width,maxH/vp0.height,2.2),w=Math.round(vp0.width*s),h=Math.round(vp0.height*s);
+ const dpr=Math.min(2,window.devicePixelRatio||1),vp=pg.getViewport({scale:s*dpr}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+ const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:cx,viewport:vp}).promise;
+ if(EZ.pag!==n)return;
+ palco.innerHTML=`<div class="ez-pg" id="ezpg" style="width:${w}px;height:${h}px"></div>`;c.className='ez-can';$('#ezpg').appendChild(c);
+ EZ.bgUrl=c.toDataURL('image/jpeg',.85);
+ desenharZonasEd();ladoEd();ligarRato();
+}
+const ICONE={artigo:'📰',sondagem:'🗳️',jogo:'🧩',animacao:'✨',media:'🎧'};
+function desenharZonasEd(){
+ const pg=$('#ezpg');if(!pg)return;pg.querySelectorAll('.ezz,.eztb').forEach(x=>x.remove());
+ EZ.e.zonas.filter(z=>z.p===EZ.pag).forEach(z=>{const d=document.createElement('div');d.className='ezz t-'+z.t+(EZ.sel===z?' sel':'');d.dataset.id=z.id;d.style.cssText=`left:${pct(z.r[0])};top:${pct(z.r[1])};width:${pct(z.r[2])};height:${pct(z.r[3])}`;
+  d.innerHTML=`<span class="ezl">${ICONE[z.t]||''} ${esc(z.t==='sondagem'?(z.q||'Sondagem'):z.t==='animacao'?'Animação: '+((ANIMS.find(a=>a[0]===z.a)||[])[1]||''):z.ti||TIPOS_ZONA[z.t])}</span>${EZ.sel===z?'<i class="h nw"></i><i class="h ne"></i><i class="h sw"></i><i class="h se"></i>':''}`;pg.appendChild(d);
+  if(z.t==='artigo'&&z.tb&&(EZ.sel===z||z.anim)){const t=document.createElement('div');t.className='eztb'+(z.anim?' an':'');t.style.cssText=`left:${pct(z.tb[0])};top:${pct(z.tb[1])};width:${pct(z.tb[2])};height:${pct(z.tb[3])}`;t.title='Caixa do título';pg.appendChild(t)}});
+}
+function ligarRato(){
+ const pg=$('#ezpg');let op=null;
+ const pos=ev=>{const r=pg.getBoundingClientRect();return [Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height))]};
+ pg.onpointerdown=ev=>{const [x,y]=pos(ev);const h=ev.target.closest('.h'),zd=ev.target.closest('.ezz');
+  if(EZ.desenhar||EZ.modoTb||(!zd&&!h)){if(!EZ.desenhar&&!EZ.modoTb){EZ.sel=null;desenharZonasEd();ladoEd();return}
+   op={tipo:'novo',x0:x,y0:y};const d=document.createElement('div');d.className='ezz novo';pg.appendChild(d);op.el=d;}
+  else{const z=EZ.e.zonas.find(q=>q.id===zd.dataset.id);if(EZ.sel!==z){EZ.sel=z;desenharZonasEd();ladoEd()}
+   op={tipo:h?[...h.classList].find(c=>c.length===2):'mover',x0:x,y0:y,r0:z.r.slice(),tb0:z.tb?z.tb.slice():null,z}}
+  pg.setPointerCapture(ev.pointerId);ev.preventDefault()};
+ pg.onpointermove=ev=>{if(!op)return;const [x,y]=pos(ev),dx=x-op.x0,dy=y-op.y0;
+  if(op.tipo==='novo'){const r=[Math.min(op.x0,x),Math.min(op.y0,y),Math.abs(dx),Math.abs(dy)];op.r=r;op.el.style.cssText=`left:${pct(r[0])};top:${pct(r[1])};width:${pct(r[2])};height:${pct(r[3])}`;return}
+  const z=op.z;let [rx,ry,rw,rh]=op.r0;
+  if(op.tipo==='mover'){rx=Math.max(0,Math.min(1-rw,rx+dx));ry=Math.max(0,Math.min(1-rh,ry+dy));if(op.tb0){z.tb=[op.tb0[0]+(rx-op.r0[0]),op.tb0[1]+(ry-op.r0[1]),op.tb0[2],op.tb0[3]]}}
+  else{if(op.tipo.includes('w')){rx=Math.min(op.r0[0]+op.r0[2]-.01,op.r0[0]+dx);rw=op.r0[0]+op.r0[2]-rx}if(op.tipo.includes('e'))rw=Math.max(.01,op.r0[2]+dx);if(op.tipo.includes('n')){ry=Math.min(op.r0[1]+op.r0[3]-.01,op.r0[1]+dy);rh=op.r0[1]+op.r0[3]-ry}if(op.tipo.includes('s'))rh=Math.max(.01,op.r0[3]+dy)}
+  z.r=[rx,ry,Math.min(rw,1-rx),Math.min(rh,1-ry)].map(v=>Math.round(v*10000)/10000);const d=pg.querySelector(`.ezz[data-id="${CSS.escape(z.id)}"]`);if(d)d.style.cssText=`left:${pct(z.r[0])};top:${pct(z.r[1])};width:${pct(z.r[2])};height:${pct(z.r[3])}`;
+  const t=pg.querySelector('.eztb');if(t&&z.tb)t.style.cssText=`left:${pct(z.tb[0])};top:${pct(z.tb[1])};width:${pct(z.tb[2])};height:${pct(z.tb[3])}`;op.mexeu=true};
+ pg.onpointerup=()=>{if(!op)return;
+  if(op.tipo==='novo'){op.el.remove();if(op.r&&op.r[2]>.015&&op.r[3]>.01){const r=op.r.map(v=>Math.round(v*10000)/10000);
+    if(EZ.modoTb&&EZ.sel){EZ.sel.tb=r;EZ.modoTb=false;$('#ezpalco').classList.remove('desenhar');sujo()}
+    else{const ti='Zona '+(EZ.e.zonas.length+1);const z={id:novoId('zona'),p:EZ.pag,r,t:'artigo',ti:''};EZ.e.zonas.push(z);EZ.sel=z;EZ.desenhar=false;$('#ezdes').setAttribute('aria-pressed','false');$('#ezdes').classList.remove('ama');$('#ezpalco').classList.remove('desenhar');sujo();contarMini()}}
+   desenharZonasEd();ladoEd()}
+  else if(op.mexeu){sujo();desenharZonasEd()}
+  op=null};
+}
+function novoId(base){const ids=new Set(EZ.e.zonas.map(z=>z.id));let id=slug(base),k=2;while(ids.has(id))id=slug(base).slice(0,36)+'-'+k++;return id}
+async function dadosPagina(n){if(!EZ.P[n]){const lib=await pdfLib();EZ.P[n]=await lerPagina(EZ.doc,n,lib)}return EZ.P[n]}
+async function detetarPagina(){
+ const b=$('#ezdet');b.disabled=true;b.textContent='A detetar…';
+ try{const lib=await pdfLib();/* estatísticas do texto precisam de todas as páginas: lê as que faltam */
+  for(let i=1;i<=EZ.doc.numPages;i++)await dadosPagina(i);
+  const P=Object.values(EZ.P).sort((a,b)=>a.n-b.n),novas=detetarZonas(P,EZ.pag);
+  const ja=EZ.e.zonas.filter(z=>z.p===EZ.pag);let ac=0;
+  novas.forEach(z=>{if(ja.some(o=>sobrepoe(o.r,z.r)>.5))return;z.id=novoId(z.ti||'zona');EZ.e.zonas.push(z);ac++});
+  aviso(ac?`Acrescentei ${ac} ${ac===1?'zona':'zonas'} nesta página.`:'Não encontrei zonas novas nesta página.');if(ac){sujo();contarMini();desenharZonasEd();ladoEd()}}
+ catch(e){console.warn(e);aviso('Não foi possível detetar.','err')}b.disabled=false;b.textContent='🔍 Detetar nesta página'}
+function sobrepoe(a,b){const x=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),y=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));return x*y/Math.min(a[2]*a[3],b[2]*b[3])}
+
+/* ---------- propriedades da zona ---------- */
+function ladoEd(){
+ const L=$('#ezlado');const z=EZ.sel;
+ if(!z){const zs=EZ.e.zonas.filter(q=>q.p===EZ.pag);
+  L.innerHTML=`<h3>Página ${EZ.pag}</h3>${zs.length?`<ul class="ezlista">${zs.map(q=>`<li><button data-sel="${esc(q.id)}">${ICONE[q.t]} ${esc(q.ti||q.q||TIPOS_ZONA[q.t])}</button></li>`).join('')}</ul>`:'<p class="nota">Não há zonas nesta página.</p>'}
+  <div class="dica"><b>Como funciona</b><ul><li>Clica numa zona para a escolher; arrasta para a mudar de sítio e puxa os cantos para a ajustar.</li><li><b>＋ Desenhar zona</b>: arrasta sobre a página para marcar um artigo, uma sondagem, um jogo, um título para animar ou um áudio/vídeo.</li><li>Nos jogos, a zona tem de ficar <b>exatamente</b> por cima da grelha impressa.</li><li>No fim, <b>Guardar</b>.</li></ul></div>`;
+  L.onclick=ev=>{const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
+ const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
+ let h=`<div class="ezl-top"><h3>${ICONE[z.t]} ${TIPOS_ZONA[z.t]}</h3><button class="btn sm ic" data-acao="fechar" aria-label="Fechar">✕</button></div>
+ <label>Tipo de zona</label><select class="campo" data-k="t">${opt(Object.entries(TIPOS_ZONA),z.t)}</select>`;
+ if(z.t==='artigo'||z.t==='media')h+=`<label>Título</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
+ if(z.t==='artigo'){
+  h+=`<label>Secção</label><input class="campo" data-k="s" value="${esc(z.s||'')}" placeholder="Ex.: Acontece na escola"><label>Autores</label><input class="campo" data-k="au" value="${esc(z.au||'')}">
+  <label>Texto do artigo <small>(para ler e ouvir no telemóvel)</small></label><textarea class="campo" rows="5" data-k="tx">${esc(z.tx||'')}</textarea>
+  <fieldset><legend>✨ Animar o título</legend><select class="campo" data-k="anim"><option value="">Sem animação</option>${opt(ANIMS,z.anim)}</select>
+  <div class="acoes"><button class="btn sm" data-acao="tb">${z.tb?'Marcar outra vez a caixa do título':'Marcar a caixa do título'}</button>${z.anim&&z.tb?'<button class="btn sm" data-acao="prever">▶ Pré-visualizar</button>':''}</div>${z.anim&&!z.tb?'<p class="nota">Marca a caixa do título para a animação funcionar.</p>':''}</fieldset>
+  <fieldset><legend>📷 Mais fotos (galeria online)</legend><div class="ezfotos">${(z.fotos||[]).map((f,i)=>`<div class="ezf"><img data-src="${esc(f.m||f.u)}" alt=""><input class="campo" data-leg="${i}" value="${esc(f.l||'')}" placeholder="Legenda"><button class="btn sm ic" data-tirarf="${i}" aria-label="Tirar a foto">✕</button></div>`).join('')}</div>
+  <div class="acoes"><button class="btn sm" data-acao="fotos">＋ Escolher fotos</button><button class="btn sm" data-acao="word">＋ Fotos de um Word</button></div><p class="nota">As fotos são reduzidas e ficam sem a localização GPS. Só fotos com autorização de imagem.</p></fieldset>`;
+ }
+ if(z.t==='artigo'||z.t==='media')h+=`<fieldset><legend>🎧 Áudio e ▶ vídeo</legend>${z.audio?`<audio controls src="" data-src="${esc(z.audio)}"></audio><button class="btn sm" data-acao="semaudio">Tirar o áudio</button>`:'<button class="btn sm" data-acao="audio">＋ Carregar áudio (mp3, m4a…)</button>'}
+  <label>Vídeo do YouTube (ligação)</label><input class="campo" data-k="yt" value="${esc(z.yt||'')}" placeholder="https://youtu.be/…">${z.yt&&!ytId(z.yt)?'<p class="msg err">Esta ligação não parece ser do YouTube.</p>':''}</fieldset>`;
+ if(z.t==='sondagem')h+=`<label>Pergunta</label><input class="campo" data-k="q" value="${esc(z.q||'')}" placeholder="Ex.: Qual foi a melhor atividade do período?">
+  <label>Opções <small>(uma por linha; deixa vazio para só pergunta aberta)</small></label><textarea class="campo" rows="5" data-k="o">${esc((z.o||[]).join('\n'))}</textarea>
+  <label class="chk"><input type="checkbox" data-k="aberta" ${z.aberta?'checked':''}> Pergunta aberta: os leitores escrevem respostas (com moderação)</label>`;
+ if(z.t==='jogo'){const g=z.g||{};
+  h+=`<label>Jogo</label><select class="campo" data-k="j">${opt([['sudoku','Sudoku'],['sopa','Sopa de letras']],z.j||'sudoku')}</select><label>Nome</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
+  if((z.j||'sudoku')==='sudoku'){const d=(g.d||'').padEnd(81,'0');const sol=resolverSudoku(d.replace(/[^0-9]/g,'0'));
+   h+=`<label>Números impressos <small>(9 linhas; ponto = casa vazia)</small></label><textarea class="campo mono" rows="9" data-k="gd">${Array.from({length:9},(_,r)=>d.slice(r*9,r*9+9).replace(/0/g,'.')).join('\n')}</textarea>
+   <p class="msg ${sol?'ok':'err'}">${sol?'✓ O sudoku tem solução.':'✗ Assim o sudoku não tem solução: confirma os números.'}</p>`}
+  else h+=`<label>Letras da grelha <small>(uma linha por fila)</small></label><textarea class="campo mono" rows="8" data-k="gl">${esc((g.l||[]).join('\n'))}</textarea>
+   <label>Palavras a encontrar <small>(uma por linha)</small></label><textarea class="campo" rows="5" data-k="gw">${esc((g.w||[]).join('\n'))}</textarea>${(g.w||[]).filter(w=>!naGrelha(g.l||[],norm(w).toUpperCase().replace(/[^A-Z]/g,''))).length?'<p class="msg err">Há palavras que não estão na grelha.</p>':''}`;
+  h+=`<div class="acoes"><button class="btn sm" data-acao="lergrelha">🔍 Ler da página</button><button class="btn sm" data-acao="testar">▶ Experimentar</button></div><p class="nota">Ajusta a zona para ficar exatamente sobre a grelha (dos cantos de fora) e depois carrega em <b>Ler da página</b>.</p>`}
+ if(z.t==='animacao')h+=`<label>Animação</label><select class="campo" data-k="a">${opt(ANIMS,z.a||'surgir')}</select><div class="acoes"><button class="btn sm" data-acao="prever">▶ Pré-visualizar</button></div><p class="nota">A zona marcada ganha movimento quando a página aparece (no jornal online; o papel fica igual).</p>`;
+ h+=`<p class="nota ezid">Ligação: <code>#n${EZ.e.n}/p${z.p}/${esc(z.id)}</code></p><div class="acoes"><button class="btn sm perigo" data-acao="apagar">Apagar zona</button></div>`;
+ L.innerHTML=h;
+ L.querySelectorAll('[data-src]').forEach(async el=>{el.src=await urlMedia(el.dataset.src)});
+ L.oninput=ev=>{const el=ev.target,k=el.dataset.k;if(el.dataset.leg!=null){z.fotos[+el.dataset.leg].l=el.value;return sujo()}if(!k)return;
+  if(['ti','s','au','tx','q','yt'].includes(k)){z[k]=el.value;if(k==='ti'||k==='q')desenharZonasEd()}
+  else if(k==='o')z.o=el.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,8);
+  else if(k==='gd'){z.g=z.g||{area:[0,0,1,1]};z.g.d=el.value.split('\n').slice(0,9).map(r=>r.replace(/[^0-9.]/g,'').replace(/\./g,'0').padEnd(9,'0').slice(0,9)).join('').padEnd(81,'0');delete z.g.s}
+  else if(k==='gl'){z.g=z.g||{area:[0,0,1,1]};z.g.l=el.value.split('\n').map(r=>norm(r).toUpperCase().replace(/[^A-Z·.]/g,'')).filter(Boolean)}
+  else if(k==='gw'){z.g=z.g||{area:[0,0,1,1]};z.g.w=el.value.split('\n').map(w=>w.trim()).filter(Boolean)}
+  sujo()};
+ L.onchange=ev=>{const el=ev.target,k=el.dataset.k;if(!k)return;
+  if(k==='t'){z.t=el.value;if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
+  if(k==='anim'||k==='a'||k==='j'){z[k]=el.value||undefined;if(k==='j')z.g={area:[0,0,1,1]};sujo();desenharZonasEd();return ladoEd()}
+  if(k==='aberta'){z.aberta=el.checked;sujo()}
+  if(k==='gd'||k==='gw'||k==='yt')ladoEd()};
+ L.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const a=b.dataset.acao;
+  if(b.dataset.tirarf!=null){z.fotos.splice(+b.dataset.tirarf,1);sujo();return ladoEd()}
+  if(a==='fechar'){EZ.sel=null;desenharZonasEd();return ladoEd()}
+  if(a==='apagar'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Tocar outra vez para apagar';return}EZ.e.zonas=EZ.e.zonas.filter(q=>q!==z);EZ.sel=null;sujo();contarMini();desenharZonasEd();return ladoEd()}
+  if(a==='tb'){EZ.modoTb=true;EZ.desenhar=false;$('#ezpalco').classList.add('desenhar');aviso('Arrasta sobre o título na página.');return}
+  if(a==='prever')return preverAnim(z);
+  if(a==='fotos'||a==='word')return juntarFotos(z,a,b);
+  if(a==='audio'){const i=document.createElement('input');i.type='file';i.accept='audio/*,.mp3,.m4a,.ogg,.wav';i.onchange=async()=>{const f=i.files[0];if(!f)return;if(f.size>45*1048576){aviso('O áudio tem mais de 45 MB. Reduz a qualidade ou corta-o.','err');return}
+   b.disabled=true;b.textContent='A enviar…';try{z.audio=await db.subir(f,(f.name.split('.').pop()||'mp3').toLowerCase());sujo();ladoEd()}catch(e){console.warn(e);aviso('Não foi possível enviar o áudio.','err');b.disabled=false}};i.click();return}
+  if(a==='semaudio'){delete z.audio;sujo();return ladoEd()}
+  if(a==='lergrelha')return lerGrelha(z);
+  if(a==='testar'){const ed=ED;ED=EZ.e;const d=DOC;DOC=EZ.doc;try{await abrirJogo(z)}finally{}const m=[...$$('.modal.aberto')].pop();if(m)m._fechar=()=>{ED=ed;DOC=d};return}
+ };
+}
+async function juntarFotos(z,modoF,b){
+ const i=document.createElement('input');i.type='file';i.multiple=true;i.accept=modoF==='word'?'.docx,.pptx,.xlsx,.odt':'image/*';
+ i.onchange=async()=>{const fs=[...i.files];if(!fs.length)return;b.disabled=true;const t=b.textContent;z.fotos=z.fotos||[];let n=0;
+  try{let imgs=[];if(modoF==='word'){for(const f of fs){const r=await lerOffice(f);imgs.push(...r.fotos.filter(x=>x.w).map(x=>x.blob))}}else imgs=fs;
+   for(const im of imgs){if(z.fotos.length>=30)break;b.textContent=`A enviar ${++n} de ${imgs.length}…`;const g=await reduzir(im,1600,.85),m=await reduzir(g,480,.8);z.fotos.push({u:await db.subir(g,'jpg'),m:await db.subir(m,'jpg'),l:''})}
+   sujo();aviso(n?`${n} ${n===1?'foto acrescentada':'fotos acrescentadas'}.`:'Não encontrei fotos.')}
+  catch(e){console.warn(e);aviso(e.message==='antigo'?'Esse documento é do formato antigo (.doc): guarda-o como .docx.':'Não foi possível juntar as fotos.','err')}
+  b.disabled=false;b.textContent=t;ladoEd()};i.click();
+}
+async function lerGrelha(z){
+ const p=await dadosPagina(z.p),[x,y,w,h]=z.r,W=p.W,H=p.H,X=x*W,Y=y*H,ZW=w*W,ZH=h*H;
+ const pts=p.ch.filter(c=>c.x>=X&&c.x<=X+ZW&&c.y>=Y&&c.y<=Y+ZH);
+ if((z.j||'sudoku')==='sudoku'){const g=Array(81).fill(0);pts.filter(c=>/[1-9]/.test(c.c)).forEach(c=>{const cc=Math.floor((c.x-X)/ZW*9),r=Math.floor((c.y-Y)/ZH*9);if(cc>=0&&cc<9&&r>=0&&r<9)g[r*9+cc]=+c.c});z.g={d:g.join(''),area:[0,0,1,1]};
+  aviso(`Li ${g.filter(Boolean).length} números.`)}
+ else{const L=pts.filter(c=>/[A-Za-zÀ-ÿ]/.test(c.c));if(!L.length){aviso('Não encontrei letras nesta zona.','err');return}const hm=L.map(c=>c.h).sort((a,b)=>a-b)[Math.floor(L.length/2)];
+  const ys=agrupar(L.map(c=>c.y),hm*.35),xs=agrupar(L.map(c=>c.x),hm*.4),R=ys.length,C=xs.length;
+  const lin=ys.map(yy=>{const a=Array(C).fill('·');L.filter(c=>Math.abs(c.y-yy)<hm*.35).forEach(c=>{let k=0,dm=1e9;xs.forEach((xx,i)=>{const d=Math.abs(xx-c.x);if(d<dm){dm=d;k=i}});a[k]=norm(c.c).toUpperCase()});return a.join('')});
+  const cw=(xs[C-1]-xs[0])/Math.max(1,C-1),chh=(ys[R-1]-ys[0])/Math.max(1,R-1);
+  z.r=[(xs[0]-cw/2)/W,(ys[0]-chh/2)/H,cw*C/W,chh*R/H].map(v=>Math.round(v*10000)/10000);
+  const fora=p.linhas.filter(l=>!(l.y>Y&&l.y<Y+ZH&&l.x0>X-4&&l.x1<X+ZW+4)).map(l=>l.s).join(' ');
+  const w=(z.g&&z.g.w&&z.g.w.length)?z.g.w:[...new Set(norm(fora).toUpperCase().split(/[^A-Z]+/).filter(q=>q.length>=3))].filter(q=>naGrelha(lin,q));
+  z.g={l:lin,w,area:[0,0,1,1]};aviso(`Li uma grelha de ${R}×${C} letras e ${w.length} palavras.`)}
+ sujo();desenharZonasEd();ladoEd();
+}
+function preverAnim(z){
+ const pg=$('#ezpg');const r=z.t==='animacao'?z.r:z.tb,a=z.t==='animacao'?z.a:z.anim;if(!r)return;
+ pg.querySelectorAll('.anim,.anim-capa').forEach(x=>x.remove());
+ pg.insertAdjacentHTML('beforeend',`<div class="anim-capa on" style="left:${pct(r[0])};top:${pct(r[1])};width:${pct(r[2])};height:${pct(r[3])};background:#fff"></div><div class="anim a-${a} run" style="left:${pct(r[0])};top:${pct(r[1])};width:${pct(r[2])};height:${pct(r[3])};background-image:url('${EZ.bgUrl}');background-size:${(100/r[2]).toFixed(3)}% ${(100/r[3]).toFixed(3)}%;background-position:${r[2]<1?(r[0]/(1-r[2])*100).toFixed(3):0}% ${r[3]<1?(r[1]/(1-r[3])*100).toFixed(3):0}%"></div>`);
+ setTimeout(()=>pg.querySelectorAll('.anim,.anim-capa').forEach(x=>x.remove()),5000);
+}
+
+/* ======================= MODERAÇÃO ======================= */
+async function pModeracao(ver){
+ ver=ver||'pend';const ns=PEDS.map(e=>e.n);
+ pane().innerHTML=`<div class="pp-cab"><div><h2>Moderação</h2><p class="nota">Os comentários e as respostas só aparecem no jornal depois de aprovados. Os que têm palavrões ficam <b>retidos</b>.</p></div>
+ <div class="seg"><button class="${ver==='pend'?'on':''}" data-v="pend">Por moderar</button><button class="${ver==='apr'?'on':''}" data-v="apr">Aprovados</button></div></div><div id="ml"><div class="carrega"><span class="roda"></span></div></div>`;
+ pane().querySelector('.seg').onclick=ev=>{const b=ev.target.closest('[data-v]');if(b)pModeracao(b.dataset.v)};
+ let l=[];try{l=(await db.comentarios({estados:ver==='pend'?['pendente','retido']:['aprovado']})).filter(c=>ns.includes(c.ed))}catch(e){$('#ml').innerHTML='<p class="msg err">Não foi possível carregar.</p>';return}
+ const nomeZ=c=>{const e=PEDS.find(x=>x.n===c.ed),z=e&&(e.zonas||[]).find(q=>q.id===c.art);return z?(z.ti||z.q||c.art):c.art};
+ $('#ml').innerHTML=l.length?l.map(c=>`<article class="mc${c.estado==='retido'?' ret':''}" data-id="${c.id}"><div class="mc-i"><span class="nota">N.º ${c.ed} · ${esc(nomeZ(c))} · ${c.tipo==='pergunta'?'resposta':'comentário'} · ${new Date(c.criado).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'})}${c.estado==='retido'?' · <b>retido (linguagem)</b>':''}</span>
+  <b>${esc(c.nome||'Anónimo')}${c.turma?' · '+esc(c.turma):''}</b><p>${esc(c.texto)}</p></div><div class="mc-b">${ver==='pend'?`<button class="btn sm pri" data-m="aprovado">Aprovar</button><button class="btn sm" data-m="rejeitado">Rejeitar</button>`:'<button class="btn sm" data-m="rejeitado">Tirar do jornal</button>'}</div></article>`).join(''):`<p class="vazio">${ver==='pend'?'Não há nada por moderar. 🎉':'Ainda não há mensagens aprovadas.'}</p>`;
+ $('#ml').onclick=async ev=>{const b=ev.target.closest('[data-m]');if(!b)return;const a=b.closest('.mc');b.disabled=true;try{await db.moderar(a.dataset.id,b.dataset.m);a.classList.add('saiu');setTimeout(()=>a.remove(),300);contarPendentes()}catch(e){b.disabled=false;aviso('Não foi possível guardar.','err')}};
+}
+
+/* ======================= ESTATÍSTICAS ======================= */
+async function pEstat(n){
+ const l=PEDS.slice().sort((a,b)=>b.n-a.n);n=n||(l[0]&&l[0].n);
+ pane().innerHTML=`<div class="pp-cab"><div><h2>Estatísticas de leitura</h2><p class="nota">Leitores únicos (aparelhos), artigos abertos, reações, votos e jogos resolvidos. Sem nomes: só números.</p></div>
+ ${l.length?`<div class="acoes"><select class="campo" id="sed" aria-label="Edição">${l.map(e=>`<option value="${e.n}"${e.n===n?' selected':''}>N.º ${e.n} ${esc(e.titulo||'')}</option>`).join('')}</select><button class="btn sm" onclick="window.print()">🖨 Relatório (PDF)</button></div>`:''}</div><div id="sc"></div>`;
+ if(!l.length){$('#sc').innerHTML='<p class="vazio">Ainda não há edições.</p>';return}
+ $('#sed').onchange=()=>pEstat(+$('#sed').value);
+ const e=PEDS.find(x=>x.n===n);$('#sc').innerHTML='<div class="carrega"><span class="roda"></span></div>';
+ let s,c,k;try{[s,c,k]=await Promise.all([db.estatisticas(n),db.contagens(n),db.aprovados(n)])}catch(err){console.warn(err);$('#sc').innerHTML='<p class="msg err">Não foi possível carregar as estatísticas.</p>';return}
+ const ar=s.artigos||[],vis=z=>(ar.find(a=>a.artigo===z)||{});const ed=vis('_ed');
+ const reac=z=>EMOJIS.reduce((t,[q])=>t+(((c[z]||{})['e:'+q]||{})['1']||0),0);
+ const tReac=(e.zonas||[]).reduce((t,z)=>t+reac(z.id),0),tVotos=(e.zonas||[]).filter(z=>z.t==='sondagem').reduce((t,z)=>t+Object.values((c[z.id]||{}).s||{}).reduce((a,b)=>a+b,0),0),tJog=(e.zonas||[]).filter(z=>z.t==='jogo').reduce((t,z)=>t+(((c[z.id]||{}).j||{})['1']||0),0);
+ const dias=s.dias||[],mx=Math.max(1,...dias.map(d=>d.n));
+ $('#sc').innerHTML=`<div class="kpis"><div><b>${s.leitores||0}</b><span>leitores</span></div><div><b>${ed.leitores||0}</b><span>abriram o jornal</span></div><div><b>${s.visitas||0}</b><span>aberturas</span></div><div><b>${s.partilha||0}</b><span>vieram de partilhas</span></div><div><b>${tReac}</b><span>reações</span></div><div><b>${k.length}</b><span>mensagens aprovadas</span></div><div><b>${tVotos}</b><span>votos</span></div><div><b>${tJog}</b><span>jogos resolvidos</span></div></div>
+ ${dias.length?`<h3>Por dia</h3><div class="dias" role="img" aria-label="Aberturas por dia">${dias.map(d=>`<div title="${d.dia}: ${d.n}"><i style="height:${Math.round(d.n/mx*100)}%"></i><span>${String(d.dia).slice(8,10)}/${String(d.dia).slice(5,7)}</span></div>`).join('')}</div>`:''}
+ <h3>Por zona</h3><div class="tab"><table><thead><tr><th>Pág.</th><th>Zona</th><th>Leitores</th><th>Reações</th><th>Mensagens</th><th>Resultado</th></tr></thead><tbody>
+ ${(e.zonas||[]).filter(z=>z.t!=='animacao').sort((a,b)=>a.p-b.p).map(z=>{const v=vis(z.id),cz=c[z.id]||{};let res='';
+  if(z.t==='sondagem'){const sv=cz.s||{},tt=Object.values(sv).reduce((a,b)=>a+b,0);res=(z.o||[]).map((o,i)=>`${esc(o)}: <b>${tt?Math.round((sv[i]||0)*100/tt):0}%</b>`).join(' · ')+(tt?` (${tt})`:'')}
+  if(z.t==='jogo')res=`${(cz.j||{})['1']||0} resolveram`;
+  if(z.t==='artigo')res=EMOJIS.map(([q,em])=>((cz['e:'+q]||{})['1'])?em+((cz['e:'+q]||{})['1']):'').join(' ');
+  return `<tr><td>${z.p}</td><td>${ICONE[z.t]} ${esc(z.ti||z.q||z.id)}</td><td>${v.leitores||0}</td><td>${z.t==='artigo'?reac(z.id):''}</td><td>${k.filter(x=>x.art===z.id).length||''}</td><td>${res}</td></tr>`}).join('')}</tbody></table></div>`;
+}
+
+/* ======================= PROFESSORES ======================= */
+async function pProfs(){
+ pane().innerHTML=`<div class="pp-cab"><div><h2>Professores do jornal</h2><p class="nota">Quem está nesta lista pode entrar no painel. Depois de acrescentar o email, cria o utilizador com o mesmo email no Supabase → Authentication → Users (com o email confirmado).</p></div></div>
+ <form class="acoes" id="pf"><input class="campo" id="pe" type="email" placeholder="email@edu.azores.gov.pt" required style="max-width:340px"><button class="btn pri">Acrescentar</button></form><ul class="profs" id="pl"></ul>`;
+ const lista=async()=>{try{const l=await db.professores();$('#pl').innerHTML=l.map(p=>`<li><span>${esc(p.email)}</span><button class="btn sm" data-tirar="${esc(p.email)}">Tirar</button></li>`).join('')}catch(e){$('#pl').innerHTML='<li class="msg err">Não foi possível carregar.</li>'}};
+ $('#pf').onsubmit=async ev=>{ev.preventDefault();try{await db.addProfessor($('#pe').value.trim().toLowerCase());$('#pe').value='';lista()}catch(e){aviso('Não foi possível acrescentar.','err')}};
+ $('#pl').onclick=async ev=>{const b=ev.target.closest('[data-tirar]');if(!b)return;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmar';return}try{await db.tirarProfessor(b.dataset.tirar);lista()}catch(e){aviso('Não foi possível tirar.','err')}};
+ lista();
+}
+
+/* ======================= AJUDA ======================= */
+function pAjuda(){
+ pane().innerHTML=`<div class="ajuda"><h2>Como fazer uma edição online</h2><ol class="passos">
+ <li><b>Fazer o jornal no Canva</b>, como sempre (já não é preciso pôr códigos QR).</li>
+ <li><b>Exportar em PDF Padrão</b> (Partilhar → Transferir → PDF Padrão). Assim o texto continua a ser texto e a app encontra os títulos e os jogos.</li>
+ <li><b>Edições → Nova edição a partir do PDF</b>. Confirma o número e o período. A edição fica em <b>rascunho</b>.</li>
+ <li><b>Marcar zonas</b>: a app já propõe os artigos e os jogos. Corrige o que for preciso:
+  <ul><li><b>Artigo</b>: comentários (moderados), emojis, partilha, texto para ouvir, mais fotos, áudio da entrevista e vídeo do YouTube.</li>
+  <li><b>Sondagem / pergunta</b>: «abre o jornal online e vota aqui». Com opções, aberta, ou as duas.</li>
+  <li><b>Jogo</b>: sudoku ou sopa de letras, jogados por cima da grelha impressa. Ajusta a zona à grelha e carrega em <b>Ler da página</b>.</li>
+  <li><b>Animação</b>: um título ou imagem ganha movimento (8 animações à escolha). Nos artigos, usa <b>Animar o título</b>.</li>
+  <li><b>Áudio / vídeo</b>: um ícone ▶ sobre a página.</li></ul></li>
+ <li><b>Guardar</b> e <b>Ver no jornal</b> para experimentar (como professor vês os rascunhos).</li>
+ <li><b>Pôr no ar</b>. Partilha a ligação da edição ou de um artigo (botão ↗ Partilhar) nas redes e no site da escola.</li>
+ <li>Durante as semanas seguintes: <b>Moderação</b> e <b>Estatísticas</b>.</li></ol>
+ <h3>Fotos do Word</h3><p>Para tirar as fotografias dos documentos Word que os alunos enviam (também PowerPoint, Excel e LibreOffice), já com rodar, recortar e acertar a luz. Também podes juntar as fotos de um Word diretamente à galeria de um artigo.</p>
+ <h3>Problemas frequentes</h3><ul><li><b>Não encontrou artigos</b>: o PDF foi exportado como imagem (PDF Achatado). Exporta em PDF Padrão, ou desenha as zonas à mão.</li>
+ <li><b>A zona do jogo não bate certo</b>: puxa os cantos até à linha de fora da grelha e volta a carregar em Ler da página.</li>
+ <li><b>Trocar o PDF</b> (correções de última hora): as zonas ficam no mesmo sítio; confirma-as.</li></ul></div>`;
+}

@@ -1,0 +1,122 @@
+/* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
+'use strict';
+const VERSAO='2.0.0';
+const CONFIG={
+ supabaseUrl:'https://pjnuoykywyvnzgwrsftq.supabase.co',
+ supabaseKey:'sb_publishable_X2ddhD0IPo78DG6rmNAIig_FtEKcpLR',
+ base:'https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/v2/',
+ pinDemo:'calheta'
+};
+
+const $=(s,r)=>(r||document).querySelector(s);
+const $$=(s,r)=>[...(r||document).querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const slug=s=>norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'zona';
+const palavras=s=>(String(s||'').match(/\p{L}+/gu)||[]).length;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const loadScript=src=>new Promise((ok,no)=>{if([...document.scripts].some(s=>s.src.endsWith(src)))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const DEMO=/[?&]demo\b/.test(location.search)||LS.get('p2-demo',false);
+let DEV=LS.get('p2-dev',null);if(!DEV){DEV=rid()+rid();LS.set('p2-dev',DEV)}
+
+/* Aviso curto no fundo do ecrã */
+function aviso(t,tipo){let el=$('#aviso');if(!el){el=document.createElement('div');el.id='aviso';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el)}
+ el.textContent=t;el.className='mostra '+(tipo||'');clearTimeout(el._t);el._t=setTimeout(()=>el.className='',3200)}
+
+/* Emojis que os leitores colam nos artigos */
+const EMOJIS=[['adoro','❤️','Adoro'],['palmas','👏','Parabéns'],['riso','😂','Divertido'],['uau','😮','Uau'],['fogo','🔥','Incrível'],['top','👍','Gosto']];
+/* Animações predefinidas para títulos e outras zonas */
+const ANIMS=[['surgir','Surgir de baixo'],['maquina','Máquina de escrever (da esquerda)'],['zoom','Aproximar com salto'],['deslizar','Deslizar da esquerda'],['brilho','Brilho a passar (repete)'],['pulsar','Pulsar (repete)'],['balanco','Balançar'],['neon','Néon (repete)']];
+const TIPOS_ZONA={artigo:'Artigo',sondagem:'Sondagem / pergunta',jogo:'Jogo',animacao:'Animação',media:'Áudio / vídeo'};
+
+/* ======== Fotos, PDFs e áudios no modo demonstração (IndexedDB) ======== */
+const idb={h:null,mem:new Map(),
+ async open(){if(this.h===null)this.h=await new Promise(ok=>{try{const r=indexedDB.open('p2-ficheiros',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(false)}catch(e){ok(false)}});return this.h},
+ async put(k,v){const d=await this.open();if(!d){this.mem.set(k,v);return}await new Promise(ok=>{try{const t=d.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=()=>{this.mem.set(k,v);ok()}}catch(e){this.mem.set(k,v);ok()}})},
+ async get(k){if(this.mem.has(k))return this.mem.get(k);const d=await this.open();if(!d)return null;return new Promise(ok=>{try{const r=d.transaction('f').objectStore('f').get(k);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)}catch(e){ok(null)}})},
+ async del(k){this.mem.delete(k);const d=await this.open();if(d)await new Promise(ok=>{try{const t=d.transaction('f','readwrite');t.objectStore('f').delete(k);t.oncomplete=ok;t.onerror=ok}catch(e){ok()}})}
+};
+const urlCache=new Map();
+async function urlMedia(u){if(!u)return '';if(!u.startsWith('idb:'))return u;if(urlCache.has(u))return urlCache.get(u);const b=await idb.get(u.slice(4));const x=b?URL.createObjectURL(b):'';urlCache.set(u,x);return x}
+
+/* ======== Base de dados: modo demonstração (só neste browser) ======== */
+const local={
+ d:LS.get('p2-db',null)||{edicoes:[],votos:{},coms:[],visitas:[],profs:['professor@exemplo.pt']},
+ save(){LS.set('p2-db',this.d)},
+ async edicoes(){return this.d.edicoes.slice().sort((a,b)=>a.n-b.n)},
+ async guardarEdicao(e){const i=this.d.edicoes.findIndex(x=>x.n===e.n);if(i>=0)this.d.edicoes[i]=e;else this.d.edicoes.push(e);this.save()},
+ async apagarEdicao(n){this.d.edicoes=this.d.edicoes.filter(x=>x.n!==n);this.save()},
+ async contagens(ed){const out={},pre=ed+'|';for(const k in this.d.votos){if(!k.startsWith(pre))continue;const[,z,ch]=k.split('|');const a=out[z]=out[z]||{},m=a[ch]=a[ch]||{};for(const dv in this.d.votos[k]){const o=this.d.votos[k][dv];m[o]=(m[o]||0)+1}}return out},
+ async meus(ed){const out={},pre=ed+'|';for(const k in this.d.votos)if(k.startsWith(pre)&&this.d.votos[k][DEV]!=null){const[,z,ch]=k.split('|');(out[z]=out[z]||{})[ch]=this.d.votos[k][DEV]}return out},
+ async votar(ed,z,ch,op){const k=ed+'|'+z+'|'+ch;const v=this.d.votos[k]=this.d.votos[k]||{};if(op==null)delete v[DEV];else v[DEV]=op;this.save()},
+ async comentar(c){const mau=/merd|caralh|\bputa|\bfod[aeiu]|\bfdp\b|idiot|estupid|\bburr[oa]s?\b|otari|cabr[ao]/i.test(norm(c.texto+' '+c.nome));
+  this.d.coms.push(Object.assign({},c,{id:rid(),estado:mau?'retido':'pendente',criado:new Date().toISOString()}));this.save()},
+ async comentarios(f){return this.d.coms.filter(x=>(!f.ed||x.ed===f.ed)&&(!f.art||x.art===f.art)&&(!f.estados||f.estados.includes(x.estado))).sort((a,b)=>a.criado<b.criado?1:-1)},
+ async aprovados(ed){return this.d.coms.filter(x=>x.ed===ed&&x.estado==='aprovado').sort((a,b)=>a.criado<b.criado?-1:1)},
+ async moderar(id,estado){const c=this.d.coms.find(x=>x.id===id);if(c){c.estado=estado;this.save()}},
+ async visita(ed,z,origem){this.d.visitas.push({ed,z,origem,u:DEV,t:new Date().toISOString()});if(this.d.visitas.length>5000)this.d.visitas.splice(0,1000);this.save()},
+ async estatisticas(ed){const v=this.d.visitas.filter(x=>x.ed===ed),por={},dias={};v.forEach(x=>{const a=por[x.z]=por[x.z]||{artigo:x.z,visitas:0,u:new Set()};a.visitas++;a.u.add(x.u);const d=x.t.slice(0,10);dias[d]=(dias[d]||0)+1});
+  return {visitas:v.length,leitores:new Set(v.map(x=>x.u)).size,partilha:v.filter(x=>x.origem==='partilha').length,artigos:Object.values(por).map(a=>({artigo:a.artigo,visitas:a.visitas,leitores:a.u.size})),dias:Object.entries(dias).sort().map(([dia,n])=>({dia,n}))}},
+ async subir(blob,ext){const k='p2/'+rid()+'.'+ext;await idb.put(k,blob);return 'idb:'+k},
+ async apagarFicheiro(u){if(u&&u.startsWith('idb:'))await idb.del(u.slice(4))},
+ async professores(){return this.d.profs.map(email=>({email}))},
+ async addProfessor(e){if(!this.d.profs.includes(e))this.d.profs.push(e);this.save()},
+ async tirarProfessor(e){this.d.profs=this.d.profs.filter(x=>x!==e);this.save()}
+};
+
+/* ======== Base de dados: Supabase (online, partilhada) ======== */
+function supa(cl){
+ const chk=r=>{if(r.error)throw r.error;return r.data};
+ const mapC=r=>({id:r.id,ed:r.edicao,art:r.artigo,tipo:r.tipo,nome:r.nome,turma:r.turma,texto:r.texto,estado:r.estado,criado:r.criado});
+ return {cl,
+  async edicoes(){return chk(await cl.from('edicoes').select('dados').order('numero')).map(r=>r.dados).filter(d=>d&&d.v===2)},
+  async guardarEdicao(e){chk(await cl.from('edicoes').upsert({numero:e.n,dados:e,atualizada:new Date().toISOString()}))},
+  async apagarEdicao(n){chk(await cl.from('edicoes').delete().eq('numero',n))},
+  async numerosUsados(){return chk(await cl.from('edicoes').select('numero')).map(r=>r.numero)},
+  async contagens(ed){const out={};chk(await cl.rpc('contagens_edicao',{p_edicao:ed})).forEach(r=>{const a=out[r.artigo]=out[r.artigo]||{};(a[r.chave]=a[r.chave]||{})[r.opcao]=Number(r.total)});return out},
+  async meus(ed){const out={};chk(await cl.from('votos').select('artigo,chave,opcao').eq('edicao',ed)).forEach(r=>{(out[r.artigo]=out[r.artigo]||{})[r.chave]=r.opcao});return out},
+  async votar(ed,z,ch,op){if(op==null)chk(await cl.from('votos').delete().match({edicao:ed,artigo:z,chave:ch}));else chk(await cl.from('votos').upsert({edicao:ed,artigo:z,chave:ch,opcao:String(op)},{onConflict:'edicao,artigo,chave,utilizador'}))},
+  async comentar(c){chk(await cl.from('comentarios').insert({edicao:c.ed,artigo:c.art,tipo:c.tipo,nome:c.nome,turma:c.turma,texto:c.texto}))},
+  async comentarios(f){let q=cl.from('comentarios').select('*').order('criado',{ascending:false}).limit(500);if(f.ed)q=q.eq('edicao',f.ed);if(f.art)q=q.eq('artigo',f.art);if(f.estados)q=q.in('estado',f.estados);return chk(await q).map(mapC)},
+  async aprovados(ed){return chk(await cl.from('comentarios').select('*').eq('edicao',ed).eq('estado','aprovado').order('criado')).map(mapC)},
+  async moderar(id,estado){chk(await cl.from('comentarios').update({estado}).eq('id',id))},
+  async visita(ed,z,origem){await cl.from('visitas').insert({edicao:ed,artigo:z,origem})},
+  async estatisticas(ed){return chk(await cl.rpc('estatisticas_leitura',{p_edicao:ed}))},
+  async subir(blob,ext){const path='v2/'+new Date().getFullYear()+'/'+rid()+'.'+ext;chk(await cl.storage.from('publico').upload(path,blob,{contentType:blob.type||undefined,upsert:false}));return cl.storage.from('publico').getPublicUrl(path).data.publicUrl},
+  async apagarFicheiro(u){const m=String(u||'').match(/\/object\/public\/publico\/(.+)$/);if(m)await cl.storage.from('publico').remove([decodeURIComponent(m[1])])},
+  async professores(){return chk(await cl.from('professores').select('email').order('email'))},
+  async addProfessor(e){chk(await cl.from('professores').upsert({email:e}))},
+  async tirarProfessor(e){chk(await cl.from('professores').delete().eq('email',e))}
+ };
+}
+
+let db=local,modo='demo',prof=false;
+async function ligar(){
+ if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
+ try{
+  await loadScript('lib/supabase.js');
+  const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
+  const {data}=await cl.auth.getSession();
+  if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
+  db=supa(cl);modo='online';
+  const u=(await cl.auth.getSession()).data.session?.user;
+  if(u&&!u.is_anonymous){const ok=await cl.rpc('e_professor');prof=ok.data===true}
+ }catch(e){console.warn('Sem ligação ao Supabase',e);modo='erro';db=local}
+}
+
+/* Edição de exemplo (usada no modo demonstração e enquanto não houver edições na versão nova) */
+async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
+
+/* pdf.js */
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+
+function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
+function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}
+const MESES_RE='janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro';
+
+async function baixar(blob,nome){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+/* Reduz uma imagem (máx. lado, qualidade) e tira os dados GPS (o canvas não os copia) */
+async function reduzir(src,max,q){const bm=await createImageBitmap(src),s=Math.min(1,max/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return new Promise(ok=>c.toBlob(ok,'image/jpeg',q||.85))}
+function ytId(u){u=String(u||'').trim();const m=u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(u)?u:'')}
