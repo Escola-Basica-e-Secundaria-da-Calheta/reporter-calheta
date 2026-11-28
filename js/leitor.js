@@ -111,7 +111,7 @@ const larguraRender=()=>Math.min(2400,Math.round(PW*Math.min(2.5,(window.deviceP
 
 function criarPagina(i,pw,ph){
  const d=document.createElement('div');d.className='pagina';d.dataset.i=i;d.dataset.density='soft';
- d.innerHTML=`<div class="papel"><img class="pimg" alt="Página ${i+1} do jornal" draggable="false"><div class="al"></div><div class="zl"></div><div class="il"></div></div>`;
+ d.innerHTML=`<div class="papel"><img class="pimg" alt="Página ${i+1} do jornal" draggable="false">${ED.anims&&ED.anims[i+1]?`<video class="pvid" muted playsinline preload="none" aria-hidden="true" data-src="${esc(ED.anims[i+1])}"></video>`:''}<div class="al"></div><div class="zl"></div><div class="il"></div></div>`;
  const k=chaveImg(i);if(k){d.querySelector('.pimg').src=IMG.get(k);d.classList.add('pronta')}
  preencherZonas(d,i,false);
  return d;
@@ -171,7 +171,12 @@ function atualizarPilulas(){$$('.zb').forEach(b=>{const z=(ED.zonas||[]).find(x=
 document.addEventListener('click',ev=>{const zi=ev.target.closest('.zi');if(zi&&ED){ev.preventDefault();const z=(ED.zonas||[]).find(x=>x.id===zi.dataset.z);if(z)return ampliarImagem(z);return}const b=ev.target.closest('.zn,.zb');if(!b||!ED)return;ev.preventDefault();const z=(ED.zonas||[]).find(x=>x.id===b.dataset.z);if(z)abrirZona(z,'app')});
 
 /* ---------- animações dos títulos ---------- */
-function animarPagina(i){$$(`.pagina[data-i="${i}"] .anim, #zoomv .pagina[data-i="${i}"] .anim`).forEach(a=>{if(!a.style.backgroundImage)return;a.classList.remove('run');void a.offsetWidth;a.classList.add('run');a.previousElementSibling.classList.add('on')})}
+const VIDS_VISTOS=new Set();
+async function videoPagina(i){if(calmoL())return;$$(`#livro .pagina[data-i="${i}"] .pvid`).forEach(async v=>{if(VIDS_VISTOS.has(i)&&!v.dataset.rep)return;VIDS_VISTOS.add(i);
+ if(!v.src)v.src=await urlMedia(v.dataset.src);v.classList.remove('fim');v.currentTime=0;v.classList.add('on');
+ v.onended=()=>{v.classList.add('fim')};v.onerror=()=>v.classList.add('fim');v.play().catch(()=>v.classList.add('fim'))})}
+const calmoL=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animarPagina(i){videoPagina(i);$$(`.pagina[data-i="${i}"] .anim, #zoomv .pagina[data-i="${i}"] .anim`).forEach(a=>{if(!a.style.backgroundImage)return;a.classList.remove('run');void a.offsetWidth;a.classList.add('run');a.previousElementSibling.classList.add('on')})}
 
 /* ---------- navegação ---------- */
 function irPara(i){if(!FLIP)return;i=Math.max(0,Math.min(NP-1,i));if(ZOOM>1){CUR=i;try{FLIP.turnToPage(i)}catch(e){}depoisDeVirar();return}FLIP.flip(i)}

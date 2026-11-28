@@ -305,5 +305,8 @@
    "t": "imagem",
    "ti": "A lua desenhada pelos alunos (exemplo)"
   }
- ]
+ ],
+ "anims": {
+  "2": "demo/pagina2-animada.mp4"
+ }
 }

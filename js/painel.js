@@ -324,8 +324,10 @@ function ladoEd(){
  const L=$('#ezlado');const z=EZ.sel;
  if(!z){const zs=EZ.e.zonas.filter(q=>q.p===EZ.pag);
   L.innerHTML=`<h3>Página ${EZ.pag}</h3>${zs.length?`<ul class="ezlista">${zs.map(q=>`<li><button data-sel="${esc(q.id)}">${ICONE[q.t]} ${esc(q.ti||q.q||TIPOS_ZONA[q.t])}</button></li>`).join('')}</ul>`:'<p class="nota">Não há zonas nesta página.</p>'}
+  <fieldset class="ezanim"><legend>🎬 Animações do Canva nesta página</legend>${(EZ.e.anims||{})[EZ.pag]?`<video src="" data-src="${esc(EZ.e.anims[EZ.pag])}" muted playsinline controls style="width:100%;border-radius:8px"></video><div class="acoes"><button class="btn sm" data-anim="trocar">Trocar o vídeo</button><button class="btn sm perigo" data-anim="tirar">Tirar</button></div>`:`<p class="nota">No Canva: Partilhar → Transferir → <b>MP4</b>, escolhe só esta página (${EZ.pag}). No jornal online o vídeo passa quando a página aparece e no fim fica a página normal, com as zonas.</p><button class="btn sm" data-anim="carregar">＋ Carregar o MP4 desta página</button>`}<p class="msg" id="ezam" role="status"></p></fieldset>
   <div class="dica"><b>Como funciona</b><ul><li>Clica numa zona para a escolher; arrasta para a mudar de sítio e puxa os cantos para a ajustar.</li><li><b>＋ Desenhar zona</b>: arrasta sobre a página (o título e o texto vêm do PDF) para marcar um artigo, uma sondagem, um jogo, um título para animar ou um áudio/vídeo.</li><li>Nos jogos, a zona tem de ficar <b>exatamente</b> por cima da grelha impressa.</li><li>No fim, <b>Guardar</b>.</li></ul></div>`;
-  L.onclick=ev=>{const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
+  L.querySelectorAll('video[data-src]').forEach(async v=>{v.src=await urlMedia(v.dataset.src)});
+  L.onclick=ev=>{const a=ev.target.closest('[data-anim]');if(a)return animCanva(a.dataset.anim,a);const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
  const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
  const escolha=EZ.nova===z?`<div class="ezesc"><b>O que é esta zona?</b><div class="ezesc-b">${[['artigo','📰','Artigo'],['imagem','🔍','Imagem (ampliar)'],['animacao','✨','Só animação'],['sondagem','🗳️','Sondagem'],['jogo','🧩','Jogo'],['media','🎧','Áudio / vídeo']].map(([t,i,n])=>`<button class="btn sm${z.t===t?' pri':''}" data-tipo="${t}">${i} ${n}</button>`).join('')}</div></div>`:'';
  let h=escolha+`<div class="ezl-top"><h3>${ICONE[z.t]} ${TIPOS_ZONA[z.t]}</h3><button class="btn sm ic" data-acao="fechar" aria-label="Fechar">✕</button></div>
@@ -577,4 +579,15 @@ async function preencherDoPDF(z){
   if(!z.tx&&corpo.length)z.tx=juntarTexto(corpo);
   if(!z.tb&&tit.length){const b=[Math.min(...tit.map(l=>l.x0)),Math.min(...tit.map(l=>l.y-l.h*.95)),Math.max(...tit.map(l=>l.x1)),Math.max(...tit.map(l=>l.y+l.h*.25))];z.tb=[b[0]/p.W,b[1]/p.H,(b[2]-b[0])/p.W,(b[3]-b[1])/p.H].map(v=>Math.round(v*10000)/10000)}
   if(EZ.sel===z){desenharZonasEd();ladoEd()}}catch(e){console.warn(e)}
+}
+
+/* vídeo MP4 de uma página animada no Canva: passa no jornal online quando a página aparece */
+function animCanva(acao,b){
+ const pg=EZ.pag;EZ.e.anims=EZ.e.anims||{};
+ if(acao==='tirar'){delete EZ.e.anims[pg];sujo();return ladoEd()}
+ const i=document.createElement('input');i.type='file';i.accept='video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm';
+ i.onchange=async()=>{const f=i.files[0];if(!f)return;const m=$('#ezam');if(f.size>48*1048576){m.className='msg err';m.textContent='O vídeo tem mais de 48 MB. No Canva, exporta só esta página e em qualidade 720p.';return}
+  b.disabled=true;m.className='msg';m.textContent='A enviar o vídeo ('+(f.size/1048576).toFixed(1).replace('.',',')+' MB)…';
+  try{const ext=(f.name.split('.').pop()||'mp4').toLowerCase();EZ.e.anims[pg]=await db.subir(f,ext);sujo();ladoEd();aviso('Vídeo da página '+pg+' carregado. Carrega em Guardar.')}
+  catch(e){console.warn(e);m.className='msg err';m.textContent='Não foi possível enviar o vídeo.';b.disabled=false}};i.click();
 }

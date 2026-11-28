@@ -369,3 +369,5 @@ body.no-painel{overflow:auto}
 @media (max-width:620px){.modal.video-m .modal-caixa{max-width:100vw;border-radius:0}}
 .zl .zi{pointer-events:auto}.lb-fig{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}.lb-fig figcaption{color:#eee;text-align:center;max-width:80vw}
 .ezz.t-imagem{border-color:#0e8f8f;background:rgba(14,143,143,.08)}.ezz.t-imagem .ezl{background:#0e8f8f}
+.pvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;background:#fff;transition:opacity .6s}.pvid.on{opacity:1}.pvid.fim{opacity:0}
+.ezanim{margin-top:14px}
