@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.6.0';
+const VERSAO='2.7.0';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.7.0','28/11/2026',['Novo jogo: Termo (Wordle em português). Cria-se no painel → Jogos (palavra secreta de 4 a 7 letras, dica opcional, 5–7 tentativas); no papel sai a grelha vazia e joga-se no jornal online, por cima dela, com teclado no ecrã e cores verde/amarelo/cinzento.']],
  ['2.6.0','28/11/2026',['Animações do Canva: no editor de zonas, cada página pode ter o seu vídeo MP4 exportado do Canva. No jornal online o vídeo passa quando a página aparece e no fim fica a página normal, com as zonas tocáveis.']],
  ['2.5.0','28/11/2026',['As imagens já não são detetadas sozinhas: marcas tu as zonas do tipo «🔍 Imagem». No jornal, tocar numa delas abre-a ampliada num modal (alta resolução, ‹ › para as outras imagens marcadas na página).','Na zona de imagem podes escrever uma legenda, que aparece por baixo da imagem ampliada.']],
  ['2.4.1','28/11/2026',['Áudio e vídeo abrem num modal: o vídeo do YouTube aparece grande e começa logo a tocar; o áudio toca numa janela pequena. Também o vídeo dentro de um artigo abre assim.']],
@@ -128,7 +129,7 @@ const AJUDA_SERVIDOR='O Supabase não está a aceitar as sessões (é um problem
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.6.0');
+  await loadScript('lib/supabase.js?v=2.7.0');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -143,7 +144,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.6.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.7.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}

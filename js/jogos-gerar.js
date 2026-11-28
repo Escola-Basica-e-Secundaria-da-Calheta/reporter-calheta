@@ -95,7 +95,7 @@ const idxCasa=i=>'abcdefgh'[i%8]+(8-Math.floor(i/8));
 function lanceValido(s){return /^[a-h][1-8][a-h][1-8]$/.test(s)}
 const PECAS={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const XLAY=px=>{const m=px*.02,g=px*.06,bs=px-2*m-g;return {m,g,bs,x0:m+g,y0:m}};
-function proporcaoJogo(j){if(j.tipo==='sudoku'||j.tipo==='xadrez')return 1;const L=j.g.l;return (L.length)/(L[0].length)}
+function proporcaoJogo(j){if(j.tipo==='sudoku'||j.tipo==='xadrez')return 1;if(j.tipo==='termo')return (j.g.n||6)/j.g.w.length;const L=j.g.l;return (L.length)/(L[0].length)}
 function desenharJogo(j,o){
  o=o||{};const px=o.px||2400,ar=proporcaoJogo(j),W=ar<=1?px:Math.round(px/ar),H=ar<=1?Math.round(px*ar):px;
  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
@@ -128,15 +128,22 @@ function desenharJogo(j,o){
   for(let i=0;i<64;i++){const p=B[i];if(p&&p!=='.')x.fillText(PECAS[p],L.x0+(i%8+.5)*cs,L.y0+(Math.floor(i/8)+.55)*cs)}
   if(o.sol&&j.g.s[0]){const a=casaIdx(j.g.s[0].slice(0,2)),b=casaIdx(j.g.s[0].slice(2));x.strokeStyle='rgba(224,164,0,.9)';x.lineWidth=cs*.12;x.lineCap='round';x.beginPath();x.moveTo(L.x0+(a%8+.5)*cs,L.y0+(Math.floor(a/8)+.5)*cs);x.lineTo(L.x0+(b%8+.5)*cs,L.y0+(Math.floor(b/8)+.5)*cs);x.stroke()}
  }
+ else if(j.tipo==='termo'){const C=j.g.w.length,R=j.g.n||6,s=gw/C,pad=s*.06;
+  for(let r=0;r<R;r++)for(let k=0;k<C;k++){const X=m+k*s+pad,Y=m+r*s+pad,S=s-2*pad,rr=S*.12;
+   x.beginPath();x.moveTo(X+rr,Y);x.arcTo(X+S,Y,X+S,Y+S,rr);x.arcTo(X+S,Y+S,X,Y+S,rr);x.arcTo(X,Y+S,X,Y,rr);x.arcTo(X,Y,X+S,Y,rr);x.closePath();
+   if(o.sol&&r===0){x.fillStyle='#3aa66a';x.fill();x.fillStyle='#fff';x.font=`800 ${Math.round(S*.6)}px ${fonte}`;x.fillText(j.g.w[k],X+S/2,Y+S*.55)}
+   else{if(o.fundo||o.branco){x.fillStyle='#fff';x.fill()}x.lineWidth=Math.max(2,s*.035);x.strokeStyle=cor;x.stroke()}}
+ }
  return c;
 }
 /* a zona de jogo (área da grelha dentro da imagem, sem a margem) */
 function areaJogo(j){if(j.tipo==='xadrez'){const L=XLAY(1);return [L.x0,L.y0,L.bs,L.bs].map(v=>Math.round(v*100000)/100000)}const ar=proporcaoJogo(j),W=ar<=1?1:1/ar,H=ar<=1?ar:1,m=Math.min(W,H)*MARGEM;return [m/W,m/H,1-2*m/W,1-2*m/H].map(v=>Math.round(v*100000)/100000)}
-function gDoJogo(j){const g={area:areaJogo(j)};if(j.tipo==='sudoku'){g.d=j.g.d;g.s=j.g.s}else if(j.tipo==='sopa'){g.l=j.g.l;g.w=j.g.w}else if(j.tipo==='xadrez'){g.f=j.g.f;g.s=j.g.s}else{g.l=j.g.l;g.e=j.g.e}return g}
+function gDoJogo(j){const g={area:areaJogo(j)};if(j.tipo==='sudoku'){g.d=j.g.d;g.s=j.g.s}else if(j.tipo==='sopa'){g.l=j.g.l;g.w=j.g.w}else if(j.tipo==='xadrez'){g.f=j.g.f;g.s=j.g.s}else if(j.tipo==='termo'){g.w=j.g.w;g.n=j.g.n||6;g.dica=j.g.dica||''}else{g.l=j.g.l;g.e=j.g.e}return g}
 function textoJogo(j){
  if(j.tipo==='sopa')return 'Encontra as palavras: '+j.g.w.join(', ')+'.';
  if(j.tipo==='cruzadas'){const h=j.g.e.filter(e=>e.h),v=j.g.e.filter(e=>!e.h);return 'Horizontais\n'+h.map(e=>e.n+'. '+e.p).join('\n')+'\n\nVerticais\n'+v.map(e=>e.n+'. '+e.p).join('\n')}
  if(j.tipo==='xadrez')return 'As brancas jogam. Encontra o mate em um lance.';
+ if(j.tipo==='termo')return `Termo: descobre a palavra de ${j.g.w.length} letras em ${j.g.n||6} tentativas.${j.g.dica?' Dica: '+j.g.dica+'.':''} Verde: letra certa no sítio certo. Amarelo: a letra existe noutro sítio. Cinzento: a letra não existe. Joga no jornal online!`;
  return 'Completa a grelha: cada linha, coluna e quadrado de 3×3 tem os números de 1 a 9.';
 }
 
@@ -157,6 +164,6 @@ async function encontrarJogosImg(doc,P,jogos){
   pg.cleanup()}
  cand.sort((x,y)=>y.sc-x.sc);const usJ=new Set(),usB=new Set();let n=0;
  for(const k of cand){if(k.sc<.6||usJ.has(k.a.j.id)||usB.has(k.b))continue;usJ.add(k.a.j.id);usB.add(k.b);n++;
-  const {p,b,a}=k;(p.jogosImg=p.jogosImg||[]).push({p:p.n,t:'jogo',j:a.j.tipo,ti:a.j.nome||({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas',xadrez:'Xadrez: mate num lance'})[a.j.tipo],r:[b[0]/p.W,b[1]/p.H,(b[2]-b[0])/p.W,(b[3]-b[1])/p.H].map(v=>Math.round(v*10000)/10000),g:gDoJogo(a.j),jogo:a.j.id,auto:true})}
+  const {p,b,a}=k;(p.jogosImg=p.jogosImg||[]).push({p:p.n,t:'jogo',j:a.j.tipo,ti:a.j.nome||({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas',xadrez:'Xadrez: mate num lance',termo:'Termo'})[a.j.tipo],r:[b[0]/p.W,b[1]/p.H,(b[2]-b[0])/p.W,(b[3]-b[1])/p.H].map(v=>Math.round(v*10000)/10000),g:gDoJogo(a.j),jogo:a.j.id,auto:true})}
  return n;
 }

@@ -166,10 +166,10 @@ async function partilhar(o){
 /* ======================= JOGOS: jogados por cima da grelha impressa ======================= */
 async function abrirJogo(z){
  registar(z.id,'app');
- const m=abrirModal(`<div class="jogo"><div class="jtop"><h2>${({sopa:'🔤',cruzadas:'✏️',xadrez:'♟️'})[z.j]||'🔢'} ${esc(z.ti||({sopa:'Sopa de letras',cruzadas:'Palavras cruzadas',xadrez:'Mate num lance'})[z.j]||'Sudoku')}</h2><button class="btn ic" data-fechar aria-label="Fechar">✕</button></div>
+ const m=abrirModal(`<div class="jogo"><div class="jtop"><h2>${({sopa:'🔤',cruzadas:'✏️',xadrez:'♟️',termo:'🟩'})[z.j]||'🔢'} ${esc(z.ti||({sopa:'Sopa de letras',cruzadas:'Palavras cruzadas',xadrez:'Mate num lance',termo:'Termo'})[z.j]||'Sudoku')}</h2><button class="btn ic" data-fechar aria-label="Fechar">✕</button></div>
  <div class="jarea"><div class="jfolha" id="jf"><div class="carrega"><span class="roda"></span></div></div></div><div class="jbaixo" id="jb"></div></div>`,'jogo-m');
  const [x,y,w,h]=z.r,pg=await DOC.getPage(z.p),vp0=pg.getViewport({scale:1});
- await sleep(30);const caixa=m.querySelector('.jarea'),maxW=Math.min(caixa.clientWidth-16,720),maxH=Math.max(220,caixa.clientHeight-(z.j==='sopa'?40:70));
+ await sleep(30);const caixa=m.querySelector('.jarea'),maxW=Math.min(caixa.clientWidth-16,720),maxH=Math.max(200,caixa.clientHeight-(z.j==='termo'?230:z.j==='sopa'?40:70));
  const ar=(h*vp0.height)/(w*vp0.width);let W=maxW,H=W*ar;if(H>maxH){H=maxH;W=H/ar}
  const s=Math.min(4,W*(window.devicePixelRatio||1)/(w*vp0.width)),vp=pg.getViewport({scale:s});
  const c=document.createElement('canvas');c.width=Math.round(w*vp.width);c.height=Math.round(h*vp.height);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);
@@ -177,7 +177,7 @@ async function abrirJogo(z){
  const jf=m.querySelector('#jf');jf.style.width=W+'px';jf.style.height=H+'px';jf.innerHTML='';c.className='jfundo';jf.appendChild(c);
  const g=z.g||{};const area=g.area||[0,0,1,1];
  const ov=document.createElement('div');ov.className='jov';ov.style.cssText=`left:${pct(area[0])};top:${pct(area[1])};width:${pct(area[2])};height:${pct(area[3])}`;jf.appendChild(ov);
- if(z.j==='sopa')sopa(z,ov,m.querySelector('#jb'));else if(z.j==='cruzadas')cruzadas(z,ov,m.querySelector('#jb'));else if(z.j==='xadrez')xadrez(z,ov,m.querySelector('#jb'));else sudoku(z,ov,m.querySelector('#jb'));
+ if(z.j==='sopa')sopa(z,ov,m.querySelector('#jb'));else if(z.j==='cruzadas')cruzadas(z,ov,m.querySelector('#jb'));else if(z.j==='xadrez')xadrez(z,ov,m.querySelector('#jb'));else if(z.j==='termo')termo(z,ov,m.querySelector('#jb'));else sudoku(z,ov,m.querySelector('#jb'));
 }
 function jogoResolvido(z){
  if(!(MEUS[z.id]||{}).j){(MEUS[z.id]=MEUS[z.id]||{}).j='1';atualizarPilulas();if(!(ED.exemplo&&modo==='online'))db.votar(ED.n,z.id,'j','1').catch(e=>console.warn(e))}
@@ -304,4 +304,34 @@ async function abrirMedia(z,origem,soVideo){
  const sh=m.querySelector('#mmshare');if(sh)sh.onclick=()=>partilharZona(z);
  m._fechar=()=>{m.querySelectorAll('audio').forEach(a=>a.pause());const f=m.querySelector('iframe');if(f)f.src='about:blank'};
  if(ED&&!soVideo)history.replaceState(null,'','#n'+ED.n+'/p'+z.p+'/'+z.id);
+}
+
+/* --- Termo (Wordle em português): 5–7 letras, 6 tentativas, jogado por cima da grelha impressa --- */
+function termo(z,ov,jb){
+ const W=palavraJogo(z.g.w),C=W.length,R=z.g.n||6,chave='p2-termo-'+ED.n+'-'+z.id;
+ let st=LS.get(chave,null)||{t:[],fim:0};let atual='';
+ const aval=g=>{const r=Array(C).fill('n'),resto={};for(let i=0;i<C;i++){if(g[i]===W[i])r[i]='v';else resto[W[i]]=(resto[W[i]]||0)+1}
+  for(let i=0;i<C;i++)if(r[i]!=='v'&&resto[g[i]]){r[i]='a';resto[g[i]]--}return r};
+ ov.classList.add('termo');ov.style.setProperty('--c',C);ov.style.setProperty('--r',R);
+ ov.innerHTML=Array.from({length:R*C},(_,i)=>`<span class="tq" data-i="${i}"><b></b></span>`).join('');
+ const TEC=['QWERTYUIOP','ASDFGHJKL','↵ZXCVBNM⌫'];
+ jb.innerHTML=`${z.g.dica?`<p class="pista">💡 Dica: ${esc(z.g.dica)}</p>`:''}<div class="tteclado">${TEC.map(l=>`<div>${[...l].map(k=>`<button class="tk${k==='↵'||k==='⌫'?' larga':''}" data-k="${k}" aria-label="${k==='↵'?'Enviar':k==='⌫'?'Apagar':k}">${k==='↵'?'ENTER':k}</button>`).join('')}</div>`).join('')}</div><p class="msg" role="status"></p>`;
+ const msg=jb.querySelector('.msg');
+ const pinta=(anima)=>{const cores={};
+  st.t.forEach((g,r)=>{const a=aval(g);[...g].forEach((ch,k)=>{const q=ov.children[r*C+k];q.querySelector('b').textContent=ch;q.className='tq '+a[k]+(anima&&r===st.t.length-1?' vira':'');q.style.animationDelay=(k*.12)+'s';
+   const o={v:3,a:2,n:1};if(!cores[ch]||o[a[k]]>o[cores[ch]])cores[ch]=a[k]})});
+  const r=st.t.length;if(r<R&&!st.fim)for(let k=0;k<C;k++){const q=ov.children[r*C+k];q.querySelector('b').textContent=atual[k]||'';q.className='tq'+(atual[k]?' cheia':'')+(k===atual.length?' cur':'')}
+  for(let rr=r+1;rr<R;rr++)for(let k=0;k<C;k++){const q=ov.children[rr*C+k];q.className='tq';q.querySelector('b').textContent=''}
+  jb.querySelectorAll('.tk').forEach(b=>{const c=cores[b.dataset.k==='Ç'?'C':b.dataset.k];b.classList.remove('v','a','n');if(c)b.classList.add(c)})};
+ const enviar=()=>{if(st.fim)return;if(atual.length<C){msg.className='msg err';msg.textContent=`A palavra tem ${C} letras.`;ov.classList.remove('treme');void ov.offsetWidth;ov.classList.add('treme');return}
+  st.t.push(atual);atual='';msg.textContent='';
+  if(st.t[st.t.length-1]===W){st.fim=1;LS.set(chave,st);pinta(true);setTimeout(()=>{msg.className='msg ok';msg.textContent=['Génio! 🤯','Fantástico!','Muito bem!','Boa!','Conseguiste!','Ufa, mesmo à justa!','Ufa!'][Math.min(6,st.t.length-1)]+` Descobriste em ${st.t.length} ${st.t.length===1?'tentativa':'tentativas'}.`;jogoResolvido(z)},C*120+400);return}
+  if(st.t.length>=R){st.fim=2;LS.set(chave,st);pinta(true);setTimeout(()=>{msg.className='msg';msg.textContent=`Não foi desta! A palavra era ${W}.`},C*120+400);return}
+  LS.set(chave,st);pinta(true)};
+ const tecla=k=>{if(st.fim)return;if(k==='↵'||k==='Enter')return enviar();if(k==='⌫'||k==='Backspace'){atual=atual.slice(0,-1);return pinta()}
+  const l=palavraJogo(k==='Ç'?'C':k);if(l.length===1&&atual.length<C){atual+=l;pinta()}};
+ jb.onclick=ev=>{const b=ev.target.closest('.tk');if(b)tecla(b.dataset.k)};
+ const tk=ev=>{if(!ov.isConnected){document.removeEventListener('keydown',tk);return}if(ev.ctrlKey||ev.metaKey||ev.altKey)return;if(ev.key==='Enter'||ev.key==='Backspace'||/^[a-zA-ZçÇáéíóúâêôãõà]$/.test(ev.key)){ev.preventDefault();tecla(ev.key.length===1?ev.key.toUpperCase():ev.key)}};
+ document.addEventListener('keydown',tk);
+ pinta();if(st.fim===1){msg.className='msg ok';msg.textContent='✅ Já descobriste esta palavra!'}else if(st.fim===2){msg.className='msg';msg.textContent='A palavra era '+W+'.'}
 }
