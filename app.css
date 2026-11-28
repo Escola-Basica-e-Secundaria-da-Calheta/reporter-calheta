@@ -361,3 +361,9 @@ body.no-painel{overflow:auto}
 .lb-zoom img{max-width:94vw;max-height:86vh;object-fit:contain;cursor:zoom-in;display:block;background:#fff}
 .lb-zoom.grande{align-items:flex-start;justify-content:flex-start;width:94vw;height:86vh}.lb-zoom.grande img{max-width:none;max-height:none;width:auto;cursor:zoom-out}
 .lb-dica{position:absolute;bottom:14px;right:16px;color:#aaa;font-size:.85rem}
+.modal.video-m .modal-caixa{max-width:min(1100px,96vw);background:#111;color:#fff}.modal.audio-m .modal-caixa{max-width:min(520px,96vw)}
+.media-m{padding:10px 14px 16px}.mm-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.mm-top h2{margin:0;font-size:1.15rem}
+.video-m .btn.ic{color:#fff}.video-m .btn{background:transparent;color:#fff;border-color:#888}
+.mm-video{position:relative;aspect-ratio:16/9;margin-top:10px;border-radius:10px;overflow:hidden;background:#000}.mm-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mm-audio{margin-top:14px}.mm-audio audio{width:100%}.mm-acoes{margin-top:12px}
+@media (max-width:620px){.modal.video-m .modal-caixa{max-width:100vw;border-radius:0}}

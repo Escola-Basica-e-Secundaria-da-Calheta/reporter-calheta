@@ -9,6 +9,7 @@ function fecharModal(m){if(!m)return;m.classList.remove('aberto');if(m._fechar)m
 /* ---------- abrir uma zona ---------- */
 function abrirZona(z,origem){
  if(z.t==='jogo')return abrirJogo(z);
+ if(z.t==='media')return abrirMedia(z,origem);
  ZA=z;registar(z.id,origem);
  const lat=$('#lat');lat.innerHTML=`<div class="lat-pega" aria-hidden="true"></div><div class="lat-top"><span class="lat-sec">${esc(z.s||TIPOS_ZONA[z.t]||'')}</span><button class="btn ic" id="latx" aria-label="Fechar">✕</button></div><div class="lat-corpo" id="latc"></div>`;
  $('#latx').onclick=fecharLateral;
@@ -72,7 +73,7 @@ function ligarLateral(z,c){
   if(b.dataset.emo)return emojiToque(z,b);
   if(b.dataset.voto!=null)return votarSondagem(z,Number(b.dataset.voto));
   if(b.dataset.gal!=null)return abrirGaleria(z,Number(b.dataset.gal));
-  if(b.classList.contains('yt-play')){const box=b.closest('.yt');box.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${box.dataset.yt}?autoplay=1&rel=0" title="Vídeo do YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;return}
+  if(b.classList.contains('yt-play')){c.querySelectorAll('audio').forEach(a=>a.pause());return abrirMedia({ti:z.ti,yt:b.closest('.yt').dataset.yt,id:z.id,p:z.p,t:'media'},'app',true)}
   if(b.id==='bshare')return partilharZona(z);
   if(b.id==='btexto'){const t=$('#texto');if(t.innerHTML){t.innerHTML='';b.textContent='📰 Ler o texto';return}b.textContent='Fechar o texto';
    t.innerHTML=`<div class="texto-art">${String(z.tx).split(/\n{2,}/).map(p=>`<p>${esc(p)}</p>`).join('')}</div><button class="btn sm" id="bouvir">🔊 Ouvir o texto</button>`;
@@ -289,4 +290,18 @@ async function ampliarImagem(i,k){
  if(L.length>1){m.querySelector('.ant').onclick=()=>{k=(k-1+L.length)%L.length;box.classList.remove('grande');mostrar()};m.querySelector('.seg').onclick=()=>{k=(k+1)%L.length;box.classList.remove('grande');mostrar()};
   const tk=ev=>{if(ev.key==='ArrowLeft')m.querySelector('.ant').click();if(ev.key==='ArrowRight')m.querySelector('.seg').click()};document.addEventListener('keydown',tk);m._fechar=()=>document.removeEventListener('keydown',tk)}
  mostrar();
+}
+
+/* --- áudio e vídeo num modal (vídeo grande, a tocar logo) --- */
+async function abrirMedia(z,origem,soVideo){
+ if(!soVideo)registar(z.id,origem);
+ const id=ytId(z.yt),temAudio=!soVideo&&z.audio;
+ const m=abrirModal(`<div class="media-m${id?' com-video':''}"><div class="mm-top"><h2>${id?'▶':'🎧'} ${esc(z.ti||(id?'Vídeo':'Áudio'))}</h2><button class="btn ic" data-fechar aria-label="Fechar">✕</button></div>
+  ${id?`<div class="mm-video"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" title="${esc(z.ti||'Vídeo do YouTube')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`:''}
+  ${temAudio?`<div class="mm-audio"><audio controls autoplay></audio></div>`:''}
+  ${!soVideo&&ED?`<div class="acoes mm-acoes"><button class="btn sm" id="mmshare">↗ Partilhar</button>${id?`<a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${id}">Abrir no YouTube</a>`:''}</div>`:''}</div>`,id?'video-m':'audio-m');
+ if(temAudio){const a=m.querySelector('audio');a.src=await urlMedia(z.audio);a.play().catch(()=>{})}
+ const sh=m.querySelector('#mmshare');if(sh)sh.onclick=()=>partilharZona(z);
+ m._fechar=()=>{m.querySelectorAll('audio').forEach(a=>a.pause());const f=m.querySelector('iframe');if(f)f.src='about:blank'};
+ if(ED&&!soVideo)history.replaceState(null,'','#n'+ED.n+'/p'+z.p+'/'+z.id);
 }
