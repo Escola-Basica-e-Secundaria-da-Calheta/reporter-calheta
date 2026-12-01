@@ -396,3 +396,5 @@ body.no-painel{overflow:auto}
 .tk.larga{max-width:72px;flex:1.6 1 0;font-size:.75rem}.tk.v{background:#3aa66a;color:#fff}.tk.a{background:#e0b62c;color:#fff}.tk.n{background:#8a8f98;color:#fff}
 .modal.jogo-m .jbaixo{min-height:0}
 .zb.icone{transform:none;margin:0;font-size:clamp(10px,calc(var(--pw) * .024),16px);animation:chamaI 2.6s ease-in-out infinite}@keyframes chamaI{50%{transform:scale(1.08)}}
+
+.jnome{all:unset;cursor:pointer;font-weight:800;font-size:1.05rem;border-radius:6px;padding:1px 4px;margin-left:-4px}.jnome span{font-size:.8em;opacity:.45}.jnome:hover,.jnome:focus-visible{background:#fff3c4;outline:2px solid var(--amarelo,#ffd84d)}.jnome:hover span{opacity:1}.jnome-in{font-weight:800;max-width:100%;margin-bottom:4px}
