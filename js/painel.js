@@ -46,7 +46,7 @@ function ecraLogin(){
    if(r.data&&r.data.session){try{await db.cl.auth.setSession({access_token:r.data.session.access_token,refresh_token:r.data.session.refresh_token})}catch(_){}}
    const ok=await eProfessor(r.data.session);if(ok===null){await verificarServidor();throw new Error(SAUDE.ok?'ligacao':'servidor')}if(!ok){try{await db.cl.auth.signOut({scope:'local'})}catch(_){}await db.cl.auth.signInAnonymously();throw new Error('nao-prof')}
    prof=true;await carregarEdicoes();painelProf()}
-  catch(e){console.warn(e);m.className='msg err';m.innerHTML='';m.textContent=e.message==='servidor'?AJUDA_SERVIDOR:e.message==='ligacao'?'Entraste, mas não foi possível confirmar a conta de professor. Envia ao Claude este código: '+DIAG:e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
+  catch(e){console.warn(e);m.className='msg err';m.innerHTML='';m.textContent=e.message==='servidor'?AJUDA_SERVIDOR+' [código: '+(SAUDE.det||'')+']':e.message==='ligacao'?'Entraste, mas não foi possível confirmar a conta de professor. Envia ao Claude este código: '+DIAG:e.message==='nao-prof'?'Esta conta existe, mas não está autorizada como professor do jornal.':/confirm/i.test(e.message||'')?'Confirma primeiro o teu email (vê a caixa de correio).':'Email ou palavra-passe errados.';bt.disabled=false}};
 }
 
 /* ======================= EDIÇÕES ======================= */

@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&family=UnifrakturMaguntia&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2.8.0">
+<link rel="stylesheet" href="app.css?v=2.8.1">
 </head>
 <body>
 <a class="saltar" href="#palco">Saltar para o jornal</a>
@@ -52,13 +52,13 @@
 
 <script>/* ligações da versão antiga (códigos QR impressos, Redação…) seguem para a v1 */
 (function(){var h=location.hash;if(/^#(e\d+|caca-|redacao|tv$|familias|concurso|cartas|privacidade)/.test(h))location.replace('v1/'+location.search+h)})();</script>
-<script src="lib/page-flip.browser.js?v=2.8.0"></script>
-<script src="js/comum.js?v=2.8.0"></script>
-<script src="js/leitor.js?v=2.8.0"></script>
-<script src="js/interacoes.js?v=2.8.0"></script>
+<script src="lib/page-flip.browser.js?v=2.8.1"></script>
+<script src="js/comum.js?v=2.8.1"></script>
+<script src="js/leitor.js?v=2.8.1"></script>
+<script src="js/interacoes.js?v=2.8.1"></script>
 <script>
 /* painel do professor: carregado só quando é preciso */
-async function abrirPainel(){$('#app').hidden=true;$('#arquivo').hidden=true;$('#pagina-info').hidden=true;fecharLateral();await loadScript('js/jogos-gerar.js?v=2.8.0');await loadScript('js/painel.js?v=2.8.0');await loadScript('js/fotos-word.js?v=2.8.0');painelProf()}
+async function abrirPainel(){$('#app').hidden=true;$('#arquivo').hidden=true;$('#pagina-info').hidden=true;fecharLateral();await loadScript('js/jogos-gerar.js?v=2.8.1');await loadScript('js/painel.js?v=2.8.1');await loadScript('js/fotos-word.js?v=2.8.1');painelProf()}
 function fecharPainelProf(){const p=$('#painelprof');if(!p.hidden){p.hidden=true;p.innerHTML='';document.body.classList.remove('no-painel');$('#app').hidden=false;if(ED)setTimeout(montarLivro,30)}}
 ligarBarra();iniciar();
 </script>
