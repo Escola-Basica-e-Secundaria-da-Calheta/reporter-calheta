@@ -529,7 +529,7 @@ async function pEstat(n){
  $('#sc').innerHTML=`<div class="kpis"><div><b>${s.leitores||0}</b><span>leitores</span></div><div><b>${ed.leitores||0}</b><span>abriram o jornal</span></div><div><b>${s.visitas||0}</b><span>aberturas</span></div><div><b>${s.partilha||0}</b><span>vieram de partilhas</span></div><div><b>${tReac}</b><span>reações</span></div><div><b>${k.length}</b><span>mensagens aprovadas</span></div><div><b>${tVotos}</b><span>votos</span></div><div><b>${tJog}</b><span>jogos resolvidos</span></div></div>
  ${dias.length?`<h3>Por dia</h3><div class="dias" role="img" aria-label="Aberturas por dia">${dias.map(d=>`<div title="${d.dia}: ${d.n}"><i style="height:${Math.round(d.n/mx*100)}%"></i><span>${String(d.dia).slice(8,10)}/${String(d.dia).slice(5,7)}</span></div>`).join('')}</div>`:''}
  <h3>Por zona</h3><div class="tab"><table><thead><tr><th>Pág.</th><th>Zona</th><th>Leitores</th><th>Reações</th><th>Mensagens</th><th>Resultado</th></tr></thead><tbody>
- ${(e.zonas||[]).filter(z=>z.t!=='animacao').sort((a,b)=>a.p-b.p).map(z=>{const v=vis(z.id),cz=c[z.id]||{};let res='';
+ ${(e.zonas||[]).filter(z=>z.t!=='animacao'&&z.t!=='imagem').sort((a,b)=>a.p-b.p).map(z=>{const v=vis(z.id),cz=c[z.id]||{};let res='';
   if(z.t==='sondagem'){const sv=cz.s||{},tt=Object.values(sv).reduce((a,b)=>a+b,0);res=(z.o||[]).map((o,i)=>`${esc(o)}: <b>${tt?Math.round((sv[i]||0)*100/tt):0}%</b>`).join(' · ')+(tt?` (${tt})`:'')}
   if(z.t==='jogo')res=`${(cz.j||{})['1']||0} resolveram`;
   if(z.t==='artigo')res=EMOJIS.map(([q,em])=>((cz['e:'+q]||{})['1'])?em+((cz['e:'+q]||{})['1']):'').join(' ');
