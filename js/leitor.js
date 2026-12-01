@@ -16,7 +16,7 @@ function rota(){
  if(m)return abrirEdicao(Number(m[1]),m[2]?Number(m[2]):1,m[3]||null);
  const vis=visiveis();
  if(vis.length)return abrirEdicao(vis[vis.length-1].n,1,null);
- abrirEdicao(0,1,null);
+ abrirEdicao(null,1,null);
 }
 function visiveis(){return EDS.filter(e=>prof||e.pub!==false)}
 
@@ -41,7 +41,7 @@ function debounce(f,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(
 
 /* ---------- abrir uma edição ---------- */
 async function abrirEdicao(n,pag,zid){
- const e=n?EDS.find(x=>x.n===n):null;
+ const e=n!=null?EDS.find(x=>x.n===n):null;
  const app=$('#app');app.hidden=false;$('#arquivo').hidden=true;$('#pagina-info').hidden=true;
  if(!e){mostrarErro(EDS.length?'Esta edição não existe.':'Ainda não há edições do jornal online.');return}
  if(e.pub===false&&!prof){mostrarErro('Este número ainda não saiu. Volta daqui a uns dias!');return}
