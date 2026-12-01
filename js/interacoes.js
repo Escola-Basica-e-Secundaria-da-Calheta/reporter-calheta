@@ -281,6 +281,8 @@ async function ampliarImagem(z0){
   <figure class="lb-fig"><div class="lb-zoom"><div class="carrega"><span class="roda"></span></div></div><figcaption></figcaption></figure><span class="lb-c"></span><span class="lb-dica">Toca na imagem para ampliar mais</span></div>`,'escuro');
  const box=m.querySelector('.lb-zoom');
  const mostrar=async()=>{box.innerHTML='<div class="carrega"><span class="roda"></span></div>';const z=L[k],r=z.r;
+  if(z.hq){const im=new Image();im.alt=z.ti||'Imagem ampliada';im.src=await urlMedia(z.hq);await new Promise(ok=>{im.onload=ok;im.onerror=ok});if(!m.isConnected)return;box.innerHTML='';box.appendChild(im);m.querySelector('figcaption').textContent=z.ti||'';
+   im.onclick=ev=>{const g=box.classList.toggle('grande');if(g){const rb=im.getBoundingClientRect();requestAnimationFrame(()=>{box.scrollLeft=(ev.offsetX/rb.width)*box.scrollWidth-box.clientWidth/2;box.scrollTop=(ev.offsetY/rb.height)*box.scrollHeight-box.clientHeight/2})}};m.querySelector('.lb-c').textContent=L.length>1?(k+1)+' / '+L.length:'';return}
   const pg=await DOC.getPage(z.p),vp0=pg.getViewport({scale:1}),alvo=Math.min(2600,Math.max(1200,window.innerWidth*(window.devicePixelRatio||1)*1.3)),s=Math.min(6,alvo/(r[2]*vp0.width)),vp=pg.getViewport({scale:s});
   const c=document.createElement('canvas');c.width=Math.round(r[2]*vp.width);c.height=Math.round(r[3]*vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.translate(-r[0]*vp.width,-r[1]*vp.height);
   await pg.render({canvasContext:x,viewport:vp}).promise;if(!m.isConnected)return;
@@ -307,7 +309,10 @@ async function abrirMedia(z,origem,soVideo){
 }
 
 /* --- Termo (Wordle em português): 5–7 letras, 6 tentativas, jogado por cima da grelha impressa --- */
+let DIC=null;
+async function dicionario(){if(DIC)return DIC;try{const r=await fetch('lib/palavras-pt.txt?v=1');if(!r.ok)throw 0;DIC=new Set((await r.text()).split('\n'))}catch(e){DIC=new Set();DIC.falhou=true}return DIC}
 function termo(z,ov,jb){
+ dicionario();
  const W=palavraJogo(z.g.w),C=W.length,R=z.g.n||6,chave='p2-termo-'+ED.n+'-'+z.id;
  let st=LS.get(chave,null)||{t:[],fim:0};let atual='';
  const aval=g=>{const r=Array(C).fill('n'),resto={};for(let i=0;i<C;i++){if(g[i]===W[i])r[i]='v';else resto[W[i]]=(resto[W[i]]||0)+1}
@@ -324,6 +329,7 @@ function termo(z,ov,jb){
   for(let rr=r+1;rr<R;rr++)for(let k=0;k<C;k++){const q=ov.children[rr*C+k];q.className='tq';q.querySelector('b').textContent=''}
   jb.querySelectorAll('.tk').forEach(b=>{const c=cores[b.dataset.k==='Ç'?'C':b.dataset.k];b.classList.remove('v','a','n');if(c)b.classList.add(c)})};
  const enviar=()=>{if(st.fim)return;if(atual.length<C){msg.className='msg err';msg.textContent=`A palavra tem ${C} letras.`;ov.classList.remove('treme');void ov.offsetWidth;ov.classList.add('treme');return}
+  if(atual!==W&&DIC&&!DIC.falhou&&DIC.size&&!DIC.has(atual)){msg.className='msg err';msg.textContent='Essa palavra não está no dicionário. Experimenta outra.';ov.classList.remove('treme');void ov.offsetWidth;ov.classList.add('treme');return}
   st.t.push(atual);atual='';msg.textContent='';
   if(st.t[st.t.length-1]===W){st.fim=1;LS.set(chave,st);pinta(true);setTimeout(()=>{msg.className='msg ok';msg.textContent=['Génio! 🤯','Fantástico!','Muito bem!','Boa!','Conseguiste!','Ufa, mesmo à justa!','Ufa!'][Math.min(6,st.t.length-1)]+` Descobriste em ${st.t.length} ${st.t.length===1?'tentativa':'tentativas'}.`;jogoResolvido(z)},C*120+400);return}
   if(st.t.length>=R){st.fim=2;LS.set(chave,st);pinta(true);setTimeout(()=>{msg.className='msg';msg.textContent=`Não foi desta! A palavra era ${W}.`},C*120+400);return}

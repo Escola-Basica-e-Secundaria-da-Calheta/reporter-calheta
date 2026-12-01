@@ -79,7 +79,7 @@ async function novaEdicao(file){
   let usados=PEDS.map(e=>e.n);if(modo==='online'){try{usados=await db.numerosUsados()}catch(e){}}
   const sug=an.info.n&&!usados.includes(+an.info.n)?+an.info.n:Math.max(0,...usados)+1;
   const c={};an.zonas.forEach(z=>{const k=z.t==='jogo'?z.j:z.t;c[k]=(c[k]||0)+1});
-  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b>.${an.nj?` Reconheci <b>${an.nj} ${an.nj===1?'jogo criado':'jogos criados'} na app</b>, já ligados.`:''} A seguir marcas as zonas à mão.</p>
+  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b>.${an.zonas.length?` Encontrei <b>${an.zonas.length} ${an.zonas.length===1?'jogo':'jogos'}</b> (${an.zonas.map(z=>esc(z.ti)+' na pág. '+z.p).join(', ')})${an.nj?`, ${an.nj} deles criados na app`:''}: confirma-os no editor.`:' Não encontrei jogos.'} Os artigos marcas tu.</p>
    <label for="nn">Número da edição</label><input class="campo" id="nn" type="number" min="1" value="${sug}" required><p class="nota">${usados.length?'Números já usados (incluindo a versão antiga): '+usados.sort((a,b)=>a-b).join(', '):''}</p>
    <label for="nt">Período</label><input class="campo" id="nt" value="${esc(an.info.titulo||'')}" placeholder="1.º período ${anoLetivo()}" list="nts"><datalist id="nts">${[1,2,3].map(i=>`<option value="${i}.º período ${anoLetivo()}">`).join('')}</datalist>
    <div class="acoes"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn pri">Criar e marcar zonas</button></div><p class="msg" role="status"></p></form>`);
@@ -132,7 +132,8 @@ async function analisarPDF(buf,prog){
  const ratio=P[0]?P[0].H/P[0].W:1.414;doc.destroy();
  const capa=P[0]?P[0].linhas.map(l=>l.s).join(' \n '):'';
  const info={n:(capa.match(/n\.?\s*[º°o]\s*(\d{1,3})\b/i)||[])[1],titulo:periodoDe(capa)||((capa.match(new RegExp(`((?:${MESES_RE})\\s*(?:de\\s*)?\\d{4})`,'i'))||[])[1]||'')};
- return {info,pags:P.length,ratio,zonas:P.flatMap(p=>(p.jogosImg||[]).map(z=>Object.assign(z,{id:slug(z.ti)+'-'+p.n}))),P,nj};
+ const ids=new Set();const zonas=P.flatMap(p=>{try{return detetarJogos(p,P)}catch(e){console.warn(e);return p.jogosImg||[]}}).map(z=>{let id=slug(z.ti)+'-p'+z.p,k=2;while(ids.has(id))id=slug(z.ti)+'-p'+z.p+'-'+k++;ids.add(id);z.id=id;return z});
+ return {info,pags:P.length,ratio,zonas,P,nj};
 }
 function estatTexto(P){
  const hist={},freq={};P.forEach(p=>{const vis=new Set();p.linhas.forEach(l=>{const k=Math.round(l.h*2)/2;hist[k]=(hist[k]||0)+l.s.length;const n=norm(l.s);if(!vis.has(n)){vis.add(n);freq[n]=(freq[n]||0)+1}})});
@@ -234,11 +235,12 @@ async function editorZonas(e){
  if(!e)return;
  const p=PP();p.innerHTML=`<div class="ez"><header class="ez-top"><button class="btn sm" id="ezv">← Edições</button><b>N.º ${e.n}</b><input class="campo ez-tit" id="ezt" value="${esc(e.titulo||'')}" aria-label="Período" placeholder="Período">
   <span class="ez-nav"><button class="btn sm ic" id="ezant" aria-label="Página anterior">‹</button><span id="ezpag">–</span><button class="btn sm ic" id="ezseg" aria-label="Página seguinte">›</button></span>
-  <button class="btn sm" id="ezdes" aria-pressed="false">＋ Desenhar zona</button>
+  <button class="btn sm" id="ezdes" aria-pressed="false">＋ Desenhar zona</button><button class="btn sm" id="ezjog">🧩 Detetar jogos nesta página</button>
   <span class="ez-d"><a class="btn sm" href="#n${e.n}" target="_blank">Ver no jornal ↗</a><button class="btn sm pri" id="ezg">Guardar</button></span></header>
   <div class="ez-meio"><nav class="ez-mini" id="ezmini" aria-label="Páginas"></nav><div class="ez-palco" id="ezpalco"><div class="carrega"><span class="roda"></span>A abrir o PDF…</div></div><aside class="ez-lado" id="ezlado"></aside></div></div>`;
  EZ={e:JSON.parse(JSON.stringify(e)),orig:e,doc:null,pag:1,sel:null,sujo:false,P:{},desenhar:false,modoTb:false};
  try{EZ.jogos=await lerJogos()}catch(er){EZ.jogos=[]}
+ dicionario();
  /* zonas ligadas à mão a um jogo criado na app: a grelha ocupa a zona inteira (antes da 2.3.1 ficava com as margens da imagem) */
  EZ.e.zonas.forEach(z=>{if(z.t==='jogo'&&z.jogo&&!z.imgApp&&!z.auto&&z.g&&String(z.g.area)!=='0,0,1,1'){z.g.area=[0,0,1,1];EZ.sujoInicial=true}});
  const lib=await pdfLib();
@@ -248,6 +250,7 @@ async function editorZonas(e){
  $('#ezant').onclick=()=>irPag(EZ.pag-1);$('#ezseg').onclick=()=>irPag(EZ.pag+1);
  $('#ezdes').onclick=()=>{EZ.desenhar=!EZ.desenhar;EZ.modoTb=false;$('#ezdes').setAttribute('aria-pressed',String(EZ.desenhar));$('#ezdes').classList.toggle('ama',EZ.desenhar);$('#ezpalco').classList.toggle('desenhar',EZ.desenhar)};
 $('#ezg').onclick=guardarEZ;
+ $('#ezjog').onclick=detetarJogosPagina;
  window.onbeforeunload=()=>EZ&&EZ.sujo?'':undefined;
  miniaturas();irPag(1);if(EZ.sujoInicial){sujo();aviso('Acertei a grelha dos jogos ligados à mão: confirma e carrega em Guardar.')}
 }
@@ -299,6 +302,7 @@ function ligarRato(){
   z.r=[rx,ry,Math.min(rw,1-rx),Math.min(rh,1-ry)].map(v=>Math.round(v*10000)/10000);const d=pg.querySelector(`.ezz[data-id="${CSS.escape(z.id)}"]`);if(d)d.style.cssText=`left:${pct(z.r[0])};top:${pct(z.r[1])};width:${pct(z.r[2])};height:${pct(z.r[3])}`;
   const t=pg.querySelector('.eztb');if(t&&z.tb)t.style.cssText=`left:${pct(z.tb[0])};top:${pct(z.tb[1])};width:${pct(z.tb[2])};height:${pct(z.tb[3])}`;op.mexeu=true};
  pg.onpointerup=()=>{if(!op)return;
+  if(op.tipo==='novo'&&EZ.desenhar&&(!op.r||(op.r[2]<.015&&op.r[3]<.01))){op.el.remove();const r=[Math.max(0,op.x0-.02),Math.max(0,op.y0-.012),.04,.024].map(v=>Math.round(v*10000)/10000);const z={id:novoId('artigo'),p:EZ.pag,r,t:'artigo',ti:'',icone:true};EZ.e.zonas.push(z);EZ.sel=z;EZ.nova=z;EZ.desenhar=false;$('#ezdes').setAttribute('aria-pressed','false');$('#ezdes').classList.remove('ama');$('#ezpalco').classList.remove('desenhar');sujo();contarMini();desenharZonasEd();ladoEd();op=null;return}
   if(op.tipo==='novo'){op.el.remove();if(op.r&&op.r[2]>.015&&op.r[3]>.01){const r=op.r.map(v=>Math.round(v*10000)/10000);
     if(EZ.modoTb&&EZ.sel){EZ.sel.tb=r;EZ.modoTb=false;$('#ezpalco').classList.remove('desenhar');sujo()}
     else{const ti='Zona '+(EZ.e.zonas.length+1);const z={id:novoId('zona'),p:EZ.pag,r,t:'artigo',ti:''};EZ.e.zonas.push(z);EZ.nova=z;preencherDoPDF(z);EZ.sel=z;EZ.desenhar=false;$('#ezdes').setAttribute('aria-pressed','false');$('#ezdes').classList.remove('ama');$('#ezpalco').classList.remove('desenhar');sujo();contarMini()}}
@@ -325,17 +329,19 @@ function ladoEd(){
  if(!z){const zs=EZ.e.zonas.filter(q=>q.p===EZ.pag);
   L.innerHTML=`<h3>Página ${EZ.pag}</h3>${zs.length?`<ul class="ezlista">${zs.map(q=>`<li><button data-sel="${esc(q.id)}">${ICONE[q.t]} ${esc(q.ti||q.q||TIPOS_ZONA[q.t])}</button></li>`).join('')}</ul>`:'<p class="nota">Não há zonas nesta página.</p>'}
   <fieldset class="ezanim"><legend>🎬 Animações do Canva nesta página</legend>${(EZ.e.anims||{})[EZ.pag]?`<video src="" data-src="${esc(EZ.e.anims[EZ.pag])}" muted playsinline controls style="width:100%;border-radius:8px"></video><div class="acoes"><button class="btn sm" data-anim="trocar">Trocar o vídeo</button><button class="btn sm perigo" data-anim="tirar">Tirar</button></div>`:`<p class="nota">No Canva: Partilhar → Transferir → <b>MP4</b>, escolhe só esta página (${EZ.pag}). No jornal online o vídeo passa quando a página aparece e no fim fica a página normal, com as zonas.</p><button class="btn sm" data-anim="carregar">＋ Carregar o MP4 desta página</button>`}<p class="msg" id="ezam" role="status"></p></fieldset>
-  <div class="dica"><b>Como funciona</b><ul><li>Clica numa zona para a escolher; arrasta para a mudar de sítio e puxa os cantos para a ajustar.</li><li><b>＋ Desenhar zona</b>: arrasta sobre a página (o título e o texto vêm do PDF) para marcar um artigo, uma sondagem, um jogo, um título para animar ou um áudio/vídeo.</li><li>Nos jogos, a zona tem de ficar <b>exatamente</b> por cima da grelha impressa.</li><li>No fim, <b>Guardar</b>.</li></ul></div>`;
+  <div class="dica"><b>Como funciona</b><ul><li>Clica numa zona para a escolher; arrasta para a mudar de sítio e puxa os cantos para a ajustar.</li><li><b>＋ Desenhar zona</b>: arrasta sobre a página (o título e o texto vêm do PDF) ou dá só um clique para pôr um <b>ícone</b> de artigo. Serve para marcar um artigo, uma sondagem, um jogo, um título para animar ou um áudio/vídeo.</li><li>Nos jogos, a zona tem de ficar <b>exatamente</b> por cima da grelha impressa.</li><li>No fim, <b>Guardar</b>.</li></ul></div>`;
   L.querySelectorAll('video[data-src]').forEach(async v=>{v.src=await urlMedia(v.dataset.src)});
   L.onclick=ev=>{const a=ev.target.closest('[data-anim]');if(a)return animCanva(a.dataset.anim,a);const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
  const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
  const escolha=EZ.nova===z?`<div class="ezesc"><b>O que é esta zona?</b><div class="ezesc-b">${[['artigo','📰','Artigo'],['imagem','🔍','Imagem (ampliar)'],['animacao','✨','Só animação'],['sondagem','🗳️','Sondagem'],['jogo','🧩','Jogo'],['media','🎧','Áudio / vídeo']].map(([t,i,n])=>`<button class="btn sm${z.t===t?' pri':''}" data-tipo="${t}">${i} ${n}</button>`).join('')}</div></div>`:'';
  let h=escolha+`<div class="ezl-top"><h3>${ICONE[z.t]} ${TIPOS_ZONA[z.t]}</h3><button class="btn sm ic" data-acao="fechar" aria-label="Fechar">✕</button></div>
  <label>Tipo de zona</label><select class="campo" data-k="t">${opt(Object.entries(TIPOS_ZONA),z.t)}</select>`;
- if(z.t==='imagem')h+=`<label>Legenda <small>(opcional, aparece por baixo da imagem ampliada)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}"><p class="nota">No jornal online, tocar nesta zona abre a imagem ampliada num modal. Ajusta a zona aos limites da imagem.</p>`;
+ if(z.t==='imagem')h+=`<label>Legenda <small>(opcional, aparece por baixo da imagem ampliada)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}"><p class="nota">No jornal online, tocar nesta zona abre a imagem ampliada num modal. Ajusta a zona aos limites da imagem.</p>
+  <fieldset><legend>Versão em alta qualidade</legend>${z.hq?`<img data-src="${esc(z.hq)}" alt="" style="width:100%;border-radius:8px;background:#eee"><div class="acoes"><button class="btn sm" data-acao="hq">Trocar</button><button class="btn sm perigo" data-acao="semhq">Tirar</button></div>`:`<p class="nota">Por defeito a imagem ampliada vem do PDF. Para mais qualidade, carrega aqui a foto original: é essa que aparece ao ampliar.</p><button class="btn sm" data-acao="hq">＋ Carregar a foto original</button>`}</fieldset>`;
  if(z.t==='artigo'||z.t==='media')h+=`<label>Título</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
  if(z.t==='artigo'){
   h+=`<label>Secção</label><input class="campo" data-k="s" value="${esc(z.s||'')}" placeholder="Ex.: Acontece na escola"><label>Autores</label><input class="campo" data-k="au" value="${esc(z.au||'')}">
+  <label class="chk"><input type="checkbox" data-k="icone" ${z.icone?'checked':''}> Só um ícone (o texto não fica tocável; o ícone abre os comentários, emojis e partilha)</label>
   <label>Texto do artigo <small>(para ler e ouvir no telemóvel)</small></label><textarea class="campo" rows="5" data-k="tx">${esc(z.tx||'')}</textarea>
   <fieldset><legend>✨ Animar o título</legend><select class="campo" data-k="anim"><option value="">Sem animação</option>${opt(ANIMS,z.anim)}</select>
   <div class="acoes"><button class="btn sm" data-acao="tb">${z.tb?'Marcar outra vez a caixa do título':'Marcar a caixa do título'}</button>${z.anim&&z.tb?'<button class="btn sm" data-acao="prever">▶ Pré-visualizar</button>':''}</div>${z.anim&&!z.tb?'<p class="nota">Marca a caixa do título para a animação funcionar.</p>':''}</fieldset>
@@ -356,7 +362,7 @@ function ladoEd(){
   else if(z.j==='termo'){const g=z.g||{};h+=`<label>Palavra secreta <small>(4 a 7 letras; os acentos não contam)</small></label><input class="campo mono" data-k="tw" maxlength="7" value="${esc(g.w||'')}" style="text-transform:uppercase" placeholder="NATAL">
    <label>Pista <small>(opcional, aparece no jogo online)</small></label><input class="campo" data-k="td" value="${esc(g.dica||'')}">
    <label>Tentativas <small>(linhas da grelha)</small></label><input class="campo" data-k="tn" type="number" min="3" max="8" value="${g.n||6}">
-   ${g.w&&(g.w.length<4||g.w.length>7)?'<p class="msg err">A palavra tem de ter entre 4 e 7 letras.</p>':''}<p class="nota">Desenha a zona só à volta dos quadrados (sem os números das linhas). As linhas azuis mostram onde ficam as casas online.</p>`}
+   ${g.w&&(g.w.length<4||g.w.length>7)?'<p class="msg err">A palavra tem de ter entre 4 e 7 letras.</p>':''}${g.w&&typeof DIC!=='undefined'&&DIC&&DIC.size&&!DIC.has(g.w)?'<p class="msg err">Esta palavra não está no dicionário da app (funciona na mesma).</p>':''}<p class="nota">Desenha a zona só à volta dos quadrados (sem os números das linhas). As linhas azuis mostram onde ficam as casas online.</p>`}
   else if(z.j==='cruzadas'||z.j==='xadrez')h+='<p class="nota">Este jogo só funcionam online se forem criadas no separador <b>Jogos</b>.</p>';
   else if((z.j||'sudoku')==='sudoku'){const d=(g.d||'').padEnd(81,'0');const sol=resolverSudoku(d.replace(/[^0-9]/g,'0'));
    h+=`<label>Números impressos <small>(9 linhas; ponto = casa vazia)</small></label><textarea class="campo mono" rows="9" data-k="gd">${Array.from({length:9},(_,r)=>d.slice(r*9,r*9+9).replace(/0/g,'.')).join('\n')}</textarea>
@@ -380,6 +386,7 @@ function ladoEd(){
   if(k==='t'){z.t=el.value;if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
   if(k==='anim'||k==='a'||k==='j'){z[k]=el.value||undefined;if(k==='j'){z.g={area:[0,0,1,1]};if(z[k]==='termo')z.g.n=6;}sujo();desenharZonasEd();ladoEd();if(k==='a')preverAnim(z);if(k==='anim'&&z.anim&&z.tb)preverAnim(z);return}
   if(k==='aberta'){z.aberta=el.checked;sujo()}
+  if(k==='icone'){z.icone=el.checked||undefined;sujo();desenharZonasEd()}
   if(k==='garea'){z.imgApp=el.value==='img';const j=(EZ.jogos||[]).find(x=>x.id===z.jogo);z.g.area=z.imgApp&&j?areaJogo(j):[0,0,1,1];sujo();desenharZonasEd();return ladoEd()}
   if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);if(!z.imgApp)z.g.area=[0,0,1,1];z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
   if(k==='gd'||k==='gw'||k==='yt'||k==='tw')ladoEd()};
@@ -394,6 +401,9 @@ function ladoEd(){
   if(a==='audio'){const i=document.createElement('input');i.type='file';i.accept='audio/*,.mp3,.m4a,.ogg,.wav';i.onchange=async()=>{const f=i.files[0];if(!f)return;if(f.size>45*1048576){aviso('O áudio tem mais de 45 MB. Reduz a qualidade ou corta-o.','err');return}
    b.disabled=true;b.textContent='A enviar…';try{z.audio=await db.subir(f,(f.name.split('.').pop()||'mp3').toLowerCase());sujo();ladoEd()}catch(e){console.warn(e);aviso('Não foi possível enviar o áudio.','err');b.disabled=false}};i.click();return}
   if(a==='semaudio'){delete z.audio;sujo();return ladoEd()}
+  if(a==='semhq'){delete z.hq;sujo();return ladoEd()}
+  if(a==='hq'){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const f=i.files[0];if(!f)return;b.disabled=true;b.textContent='A enviar…';
+   try{const g=await reduzir(f,3200,.9);z.hq=await db.subir(g,'jpg');sujo();ladoEd();aviso('Foto em alta qualidade carregada. Carrega em Guardar.')}catch(e){console.warn(e);aviso('Não foi possível enviar a foto.','err');b.disabled=false}};i.click();return}
   if(a==='lergrelha')return lerGrelha(z);
   if(a==='testar'){const ed=ED;ED=EZ.e;const d=DOC;DOC=EZ.doc;try{await abrirJogo(z)}finally{}const m=[...$$('.modal.aberto')].pop();if(m)m._fechar=()=>{ED=ed;DOC=d};return}
  };
@@ -602,3 +612,12 @@ function animCanva(acao,b){
   try{const ext=(f.name.split('.').pop()||'mp4').toLowerCase();EZ.e.anims[pg]=await db.subir(f,ext);sujo();ladoEd();aviso('Vídeo da página '+pg+' carregado. Carrega em Guardar.')}
   catch(e){console.warn(e);m.className='msg err';m.textContent='Não foi possível enviar o vídeo.';b.disabled=false}};i.click();
 }
+
+async function detetarJogosPagina(){
+ const b=$('#ezjog');b.disabled=true;b.textContent='A procurar…';
+ try{for(let i=1;i<=EZ.doc.numPages;i++)await dadosPagina(i);const P=Object.values(EZ.P).sort((a,b)=>a.n-b.n),p=EZ.P[EZ.pag];
+  try{await encontrarJogosImg(EZ.doc,[p],(EZ.jogos||[]).filter(j=>!j.ed||j.ed===EZ.e.n))}catch(e){}
+  const novos=detetarJogos(p,P);let ac=0;
+  novos.forEach(z=>{if(EZ.e.zonas.some(o=>o.p===z.p&&sobrepoe(o.r,z.r)>.5))return;z.id=novoId(z.ti+'-p'+z.p);EZ.e.zonas.push(z);ac++});
+  aviso(ac?`Encontrei ${ac} ${ac===1?'jogo':'jogos'} nesta página: confirma a grelha e os dados.`:'Não encontrei jogos novos nesta página.');if(ac){sujo();contarMini();desenharZonasEd();ladoEd()}}
+ catch(e){console.warn(e);aviso('Não foi possível procurar.','err')}b.disabled=false;b.textContent='🧩 Detetar jogos nesta página'}

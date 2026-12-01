@@ -152,6 +152,7 @@ function preencherZonas(pag,i,noZoom){
    if(z.t==='animacao')return;
   }
   if(z.t==='imagem'){zl.insertAdjacentHTML('beforeend',`<button class="zi" data-z="${esc(z.id)}" style="left:${pct(x)};top:${pct(y)};width:${pct(w)};height:${pct(h)}" aria-label="Ampliar a imagem${z.ti?': '+esc(z.ti):''}"><span>🔍</span></button>`);return}
+  if(z.icone){zl.insertAdjacentHTML('beforeend',`<button class="zb icone t-${z.t}" data-z="${esc(z.id)}" style="left:${pct(x)};top:${pct(y)}" aria-label="${esc(rotuloZona(z))}">${pilula(z)}</button>`);return}
   zl.insertAdjacentHTML('beforeend',`<button class="zn t-${z.t}" data-z="${esc(z.id)}" style="left:${pct(x)};top:${pct(y)};width:${pct(w)};height:${pct(h)}" aria-label="${esc(rotuloZona(z))}"></button><button class="zb t-${z.t}" data-z="${esc(z.id)}" tabindex="-1" aria-hidden="true" style="right:${pct(Math.max(0,1-x-w))};top:${pct(Math.min(.97,y+h))}">${pilula(z)}</button>`);
  });
 }

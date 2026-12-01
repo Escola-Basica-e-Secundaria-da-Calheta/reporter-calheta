@@ -382,3 +382,4 @@ body.no-painel{overflow:auto}
 .tk{flex:1 1 0;max-width:44px;min-height:50px;border:0;border-radius:8px;background:#e3e1da;font-weight:800;cursor:pointer;font-size:1rem;padding:0}
 .tk.larga{max-width:72px;flex:1.6 1 0;font-size:.75rem}.tk.v{background:#3aa66a;color:#fff}.tk.a{background:#e0b62c;color:#fff}.tk.n{background:#8a8f98;color:#fff}
 .modal.jogo-m .jbaixo{min-height:0}
+.zb.icone{transform:none;margin:0;font-size:clamp(10px,calc(var(--pw) * .024),16px);animation:chamaI 2.6s ease-in-out infinite}@keyframes chamaI{50%{transform:scale(1.08)}}
