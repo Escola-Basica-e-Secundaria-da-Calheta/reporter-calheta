@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.8.1';
+const VERSAO='2.8.2';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.8.2','01/12/2026',['Corrigido o login do professor: a app passa a usar a chave pública clássica do Supabase, que não substitui a sessão do professor pela de visitante.']],
  ['2.8.1','01/12/2026',['Diagnóstico mais completo quando o servidor recusa a sessão.']],
  ['2.8.0','01/12/2026',['Termo: só aceita palavras que existem (dicionário com cerca de 58 mil palavras portuguesas de 4 a 7 letras).','Os jogos (sudoku, sopa de letras e os criados na app) voltam a ser detetados sozinhos ao carregar o PDF, e há o botão «🧩 Detetar jogos nesta página». Os artigos continuam a ser marcados à mão.','Zona de imagem: podes carregar a foto original, que é a que aparece ao ampliar.','Artigos só com um ícone: com «＋ Desenhar zona», um clique (sem arrastar) põe um ícone; ou marca «Só um ícone» num artigo. O texto deixa de ser tocável e o ícone abre os comentários, emojis e partilha.']],
  ['2.7.1','28/11/2026',['Termo feito no Canva: na zona de jogo do tipo Termo escreves logo a palavra secreta, a pista e as tentativas, sem criar o jogo no separador Jogos.']],
@@ -23,7 +24,8 @@ const NOVIDADES=[
 ];
 const CONFIG={
  supabaseUrl:'https://pjnuoykywyvnzgwrsftq.supabase.co',
- supabaseKey:'sb_publishable_X2ddhD0IPo78DG6rmNAIig_FtEKcpLR',
+ /* chave pública clássica (anon): com a chave «publishable» o gateway do Supabase trocava a sessão do professor pela de visitante (01/12/2026) */
+ supabaseKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBqbnVveWt5d3l2bnpnd3JzZnRxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2MDI4NDQsImV4cCI6MjExMTE3ODg0NH0.2wFkzeB1WdRAtdZEAjokGrBRqrVz3BSWiTJY04OmONI',
  base:'https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/',
  pinDemo:'calheta'
 };
@@ -132,7 +134,7 @@ const AJUDA_SERVIDOR='O Supabase não está a aceitar as sessões (é um problem
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.8.1');
+  await loadScript('lib/supabase.js?v=2.8.2');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -147,7 +149,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.8.1');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.8.2');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}
