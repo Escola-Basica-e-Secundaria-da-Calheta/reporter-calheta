@@ -277,7 +277,7 @@ async function editorZonas(e){
  const p=PP();p.innerHTML=`<div class="ez"><header class="ez-top"><button class="btn sm" id="ezv">← Edições</button><b>N.º ${e.n}</b><input class="campo ez-tit" id="ezt" value="${esc(e.titulo||'')}" aria-label="Período" placeholder="Período">
   <span class="ez-nav"><button class="btn sm ic" id="ezant" aria-label="Página anterior" title="Página anterior (seta para cima)">▲</button><span id="ezpag">–</span><button class="btn sm ic" id="ezseg" aria-label="Página seguinte" title="Página seguinte (seta para baixo)">▼</button></span>
   <button class="btn sm" id="ezdes" aria-pressed="false">＋ Desenhar zona</button><button class="btn sm" id="ezdet">🔍 Detetar imagens</button><button class="btn sm" id="ezjog">🧩 Detetar jogos nesta página</button>
-  <span class="ez-d"><a class="btn sm" href="#n${e.n}" target="_blank">Ver no jornal ↗</a><button class="btn sm pri" id="ezg">Guardar</button></span></header>
+  <span class="ez-d"><a class="btn sm" id="ezver" href="#n${e.n}" target="_blank" title="Abre o jornal nesta página">Ver no jornal ↗</a><button class="btn sm pri" id="ezg">Guardar</button></span></header>
   <div class="ez-meio"><nav class="ez-mini" id="ezmini" aria-label="Páginas"></nav><div class="ez-palco" id="ezpalco"><div class="carrega"><span class="roda"></span>A abrir o PDF…</div></div><aside class="ez-lado" id="ezlado"></aside></div></div>`;
  EZ={e:JSON.parse(JSON.stringify(e)),orig:e,doc:null,pag:1,sel:null,sujo:false,P:{},desenhar:false,modoTb:false};
  try{EZ.jogos=await lerJogos()}catch(er){EZ.jogos=[]}
@@ -312,7 +312,7 @@ async function miniaturas(){
 function contarMini(){$$('#ezmini [data-c]').forEach(el=>{const n=EZ.e.zonas.filter(z=>z.p===+el.dataset.c).length;el.textContent=n?' · '+n:''})}
 async function irPag(n){
  if(!EZ)return;const N=EZ.doc.numPages;n=Math.max(1,Math.min(N,n));EZ.pag=n;if(EZ.sel&&EZ.sel.p!==n)EZ.sel=null;
- $('#ezpag').textContent=n+' / '+N;$$('#ezmini [data-p]').forEach(b=>b.classList.toggle('on',+b.dataset.p===n));const a=$(`#ezmini [data-p="${n}"]`);if(a)a.scrollIntoView({block:'nearest'});
+ $('#ezpag').textContent=n+' / '+N;const vj=$('#ezver');if(vj)vj.href='#n'+EZ.e.n+'/p'+n;$$('#ezmini [data-p]').forEach(b=>b.classList.toggle('on',+b.dataset.p===n));const a=$(`#ezmini [data-p="${n}"]`);if(a)a.scrollIntoView({block:'nearest'});
  const palco=$('#ezpalco'),pg=await EZ.doc.getPage(n),vp0=pg.getViewport({scale:1});
  const maxW=palco.clientWidth-30,maxH=palco.clientHeight-30,s=Math.min(maxW/vp0.width,maxH/vp0.height,2.2),w=Math.round(vp0.width*s),h=Math.round(vp0.height*s);
  const dpr=Math.min(2,window.devicePixelRatio||1),vp=pg.getViewport({scale:s*dpr}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
