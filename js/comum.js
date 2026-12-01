@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.8.2';
+const VERSAO='2.8.3';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.8.3','01/12/2026',['Quando a sessão não chega ao servidor, a app explica que a causa costuma ser um bloqueador de anúncios (como o AdGuard) e como o pôr nas exceções.']],
  ['2.8.2','01/12/2026',['Corrigido o login do professor: a app passa a usar a chave pública clássica do Supabase, que não substitui a sessão do professor pela de visitante.']],
  ['2.8.1','01/12/2026',['Diagnóstico mais completo quando o servidor recusa a sessão.']],
  ['2.8.0','01/12/2026',['Termo: só aceita palavras que existem (dicionário com cerca de 58 mil palavras portuguesas de 4 a 7 letras).','Os jogos (sudoku, sopa de letras e os criados na app) voltam a ser detetados sozinhos ao carregar o PDF, e há o botão «🧩 Detetar jogos nesta página». Os artigos continuam a ser marcados à mão.','Zona de imagem: podes carregar a foto original, que é a que aparece ao ampliar.','Artigos só com um ícone: com «＋ Desenhar zona», um clique (sem arrastar) põe um ícone; ou marca «Só um ícone» num artigo. O texto deixa de ser tocável e o ícone abre os comentários, emojis e partilha.']],
@@ -130,11 +131,11 @@ async function verificarServidor(){
   const d=await r.json();return SAUDE=d.papel==='authenticated'&&d.uid?{ok:true,d}:{ok:false,motivo:'sessao',det:JSON.stringify({papel:d.papel,uid:d.uid?'sim':'não',jwt_role:d.jwt_role,claims:d.tem_claims,alg:(()=>{try{return JSON.parse(atob(tok.split('.')[0].replace(/-/g,'+').replace(/_/g,'/'))).alg}catch(e){return '?'}})()})}}
  catch(e){return SAUDE={ok:false,motivo:'rede',det:e.message}}
 }
-const AJUDA_SERVIDOR='O Supabase não está a aceitar as sessões (é um problema do servidor, não da tua conta). Para resolver: supabase.com → projeto reporter-calheta → Settings → General → Restart project. Espera 1–2 minutos e volta a tentar.';
+const AJUDA_SERVIDOR='A sessão não está a chegar ao servidor. Quase sempre é um bloqueador de anúncios (AdGuard, uBlock, Ghostery…): põe este site e pjnuoykywyvnzgwrsftq.supabase.co nas exceções (lista de permissões) do bloqueador e recarrega a página. Se não usares bloqueador, reinicia o projeto no Supabase (Settings → General → Restart project).';
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.8.2');
+  await loadScript('lib/supabase.js?v=2.8.3');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -149,7 +150,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.8.2');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.8.3');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}

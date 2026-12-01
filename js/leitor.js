@@ -25,7 +25,7 @@ async function iniciar(){
  document.documentElement.classList.toggle('demo',modo!=='online');
  await carregarEdicoes();
  window.addEventListener('hashchange',rota);
- setTimeout(async()=>{await verificarServidor();if(!SAUDE.ok&&ED){const f=$('#faixa');f.hidden=false;f.textContent=prof?'⚠️ '+AJUDA_SERVIDOR:'As reações, votos e comentários estão temporariamente em baixo. Podes continuar a ler o jornal.'}},1500);
+ setTimeout(async()=>{await verificarServidor();if(!SAUDE.ok&&ED){const f=$('#faixa');f.hidden=false;f.textContent=prof?'⚠️ '+AJUDA_SERVIDOR:'As reações, votos e comentários não estão a funcionar neste browser. Se usas um bloqueador de anúncios (AdGuard, uBlock…), põe este site nas exceções. Podes continuar a ler o jornal.'}},1500);
  window.addEventListener('resize',debounce(()=>{if(ED&&!$('#painelprof:not([hidden])'))montarLivro()},180));
  document.addEventListener('keydown',teclas);
  document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('fs',!!document.fullscreenElement);setTimeout(montarLivro,120)});
