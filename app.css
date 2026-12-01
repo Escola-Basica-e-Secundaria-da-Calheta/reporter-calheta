@@ -169,6 +169,15 @@ body.zoom .barra{background:rgba(255,255,255,.96)}
 .fcom .fl{display:grid;grid-template-columns:1fr 130px;gap:8px;margin:8px 0}
 .fcom .btn{width:100%}
 .sond{display:flex;flex-direction:column;gap:8px}
+.graf{margin:14px 0 4px;padding:12px;border:1px solid var(--linha,#ddd);border-radius:12px;background:#fff}
+.graf-b{display:flex;align-items:flex-end;gap:10px;height:170px}
+.gb{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center}
+.gc{display:block;border-radius:6px 6px 0 0;transition:height .6s ease}
+.gv{font-weight:700;font-size:.85rem;min-height:1.2em}
+.gl{font-size:.75rem;line-height:1.2;margin-top:4px;min-height:2.6em;overflow-wrap:anywhere}
+.graf figcaption{font-size:.8rem;color:#666;margin-top:8px;text-align:center}
+.graf.ex .gc{opacity:.45;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.45) 0 6px,transparent 6px 12px)}
+@media (prefers-reduced-motion:reduce){.gc{transition:none}}
 .op{position:relative;text-align:left;border:2px solid #dedad0;border-radius:12px;background:#fff;padding:13px 14px;cursor:pointer;overflow:hidden;display:flex;justify-content:space-between;gap:10px;font-weight:600;min-height:50px}
 .op *{pointer-events:none}.op:hover{border-color:var(--tinta)}
 .op .bar{position:absolute;left:0;top:0;bottom:0;background:#fff1b3;transition:width .6s cubic-bezier(.2,.8,.2,1);z-index:0}

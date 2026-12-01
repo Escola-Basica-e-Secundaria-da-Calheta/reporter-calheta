@@ -79,7 +79,8 @@ async function novaEdicao(file){
   let usados=PEDS.map(e=>e.n);if(modo==='online'){try{usados=await db.numerosUsados()}catch(e){}}
   const sug=an.info.n&&!usados.includes(+an.info.n)?+an.info.n:Math.max(0,...usados)+1;
   const c={};an.zonas.forEach(z=>{const k=z.t==='jogo'?z.j:z.t;c[k]=(c[k]||0)+1});
-  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b>.${an.zonas.length?` Encontrei <b>${an.zonas.length} ${an.zonas.length===1?'jogo':'jogos'}</b> (${an.zonas.map(z=>esc(z.ti)+' na pág. '+z.p).join(', ')})${an.nj?`, ${an.nj} deles criados na app`:''}: confirma-os no editor.`:' Não encontrei jogos.'} Os artigos marcas tu.</p>
+  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b>.${(()=>{const jj=an.zonas.filter(z=>z.t==='jogo'),nt=an.zonas.filter(z=>z.t==='artigo').length,ni=an.zonas.filter(z=>z.t==='imagem').length,pl=(n,a,b)=>n+' '+(n===1?a:b);
+    return ` Encontrei <b>${pl(nt,'título','títulos')}</b>, <b>${pl(ni,'imagem','imagens')}</b> (sem o logótipo) e <b>${pl(jj.length,'jogo','jogos')}</b>${jj.length?' ('+jj.map(z=>esc(z.ti)+' na pág. '+z.p).join(', ')+(an.nj?`; ${an.nj} criados na app`:'')+')':''}. Confirma tudo no editor: apaga o que não interessar e acrescenta o que faltar.`})()}</p>
    <label for="nn">Número da edição</label><input class="campo" id="nn" type="number" min="1" value="${sug}" required><p class="nota">${usados.length?'Números já usados (incluindo a versão antiga): '+usados.sort((a,b)=>a-b).join(', '):''}</p>
    <label for="nt">Período</label><input class="campo" id="nt" value="${esc(an.info.titulo||'')}" placeholder="1.º período ${anoLetivo()}" list="nts"><datalist id="nts">${[1,2,3].map(i=>`<option value="${i}.º período ${anoLetivo()}">`).join('')}</datalist>
    <div class="acoes"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn pri">Criar e marcar zonas</button></div><p class="msg" role="status"></p></form>`);
@@ -113,13 +114,19 @@ async function lerPagina(doc,i,lib){
   else{c={s:t.s,x0:t.x,x1:t.x+t.w,y:t.y,h:t.h,f:t.f};L.push(c)}
  }
  const imgs=[];
- try{const ops=await pg.getOperatorList();const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];let m=[1,0,0,1,0,0];const st=[];
+ try{const ops=await pg.getOperatorList();const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+  /* caixa (no ecrã) de um retângulo do espaço atual; o recorte (molduras do Canva) corta as imagens */
+  const caixa=(m,x0,y0,x1,y1)=>{const pts=[[x0,y0],[x1,y0],[x0,y1],[x1,y1]].map(([u,v])=>vp.convertToViewportPoint(m[0]*u+m[2]*v+m[4],m[1]*u+m[3]*v+m[5]));const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
+  const corta=(a,b)=>b?[Math.max(a[0],b[0]),Math.max(a[1],b[1]),Math.min(a[2],b[2]),Math.min(a[3],b[3])]:a;
+  let m=[1,0,0,1,0,0],clip=null,ult=null;const st=[];
   for(let k=0;k<ops.fnArray.length;k++){const f=ops.fnArray[k],a=ops.argsArray[k];
-   if(f===O.save)st.push(m.slice());else if(f===O.restore)m=st.pop()||[1,0,0,1,0,0];else if(f===O.transform)m=mul(m,a);
-   else if(f===O.paintFormXObjectBegin){st.push(m.slice());if(a&&a[0])m=mul(m,a[0])}else if(f===O.paintFormXObjectEnd)m=st.pop()||[1,0,0,1,0,0];
+   if(f===O.save)st.push([m.slice(),clip]);else if(f===O.restore){const s=st.pop();m=s?s[0]:[1,0,0,1,0,0];clip=s?s[1]:null}else if(f===O.transform)m=mul(m,a);
+   else if(f===O.constructPath){const mm=a&&a[2];ult=mm&&mm.length===4&&isFinite(mm[0])&&isFinite(mm[2])?caixa(m,mm[0],mm[2],mm[1],mm[3]):null}/* pdf.js 3.11: [minX,maxX,minY,maxY] */
+   else if(f===O.clip||f===O.eoClip){if(ult)clip=corta(ult,clip)}
+   else if(f===O.paintFormXObjectBegin){st.push([m.slice(),clip]);if(a&&a[0])m=mul(m,a[0]);if(a&&a[1]&&a[1].length===4)clip=corta(caixa(m,a[1][0],a[1][1],a[1][2],a[1][3]),clip)}
+   else if(f===O.paintFormXObjectEnd){const s=st.pop();m=s?s[0]:[1,0,0,1,0,0];clip=s?s[1]:null}
    else if(f===O.paintImageXObject||f===O.paintJpegXObject||f===O.paintInlineImageXObject||f===O.paintImageXObjectRepeat){
-    const pts=[[0,0],[1,0],[0,1],[1,1]].map(([u,v])=>vp.convertToViewportPoint(m[0]*u+m[2]*v+m[4],m[1]*u+m[3]*v+m[5]));
-    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),b=[Math.max(0,Math.min(...xs)),Math.max(0,Math.min(...ys)),Math.min(W,Math.max(...xs)),Math.min(H,Math.max(...ys))];
+    let b=corta(caixa(m,0,0,1,1),clip);b=[Math.max(0,b[0]),Math.max(0,b[1]),Math.min(W,b[2]),Math.min(H,b[3])];if(b[2]<=b[0]||b[3]<=b[1])continue;
     const ar=(b[2]-b[0])*(b[3]-b[1])/(W*H);if(ar>.006&&ar<.92)imgs.push(b)}}}catch(e){console.warn(e)}
  pg.cleanup();
  const junta=t=>{const tk=t.trim().split(/\s+/);if(tk.length>=4&&tk.filter(x=>x.length<=2).length>=tk.length*.7)return t.trim().split(/\s{2,}/).map(w=>w.replace(/\s/g,'')).join(' ');return t.replace(/\s+/g,' ').trim()};
@@ -132,7 +139,10 @@ async function analisarPDF(buf,prog){
  const ratio=P[0]?P[0].H/P[0].W:1.414;doc.destroy();
  const capa=P[0]?P[0].linhas.map(l=>l.s).join(' \n '):'';
  const info={n:(capa.match(/n\.?\s*[º°o]\s*(\d{1,3})\b/i)||[])[1],titulo:periodoDe(capa)||((capa.match(new RegExp(`((?:${MESES_RE})\\s*(?:de\\s*)?\\d{4})`,'i'))||[])[1]||'')};
- const ids=new Set();const zonas=P.flatMap(p=>{try{return detetarJogos(p,P)}catch(e){console.warn(e);return p.jogosImg||[]}}).map(z=>{let id=slug(z.ti)+'-p'+z.p,k=2;while(ids.has(id))id=slug(z.ti)+'-p'+z.p+'-'+k++;ids.add(id);z.id=id;return z});
+ const ids=new Set();const jg=P.flatMap(p=>{try{return detetarJogos(p,P)}catch(e){console.warn(e);return p.jogosImg||[]}});
+ let tits=[],ims=[];try{tits=detetarTitulos(P)}catch(e){console.warn(e)}try{ims=detetarImagens(P,0,jg)}catch(e){console.warn(e)}
+ tits=tits.filter(t=>!jg.some(j=>j.p===t.p&&sobrepoe(j.r,t.r)>.3));
+ const zonas=[...jg,...tits,...ims].map(z=>{const b=slug(z.ti||(z.t==='imagem'?'imagem':'zona')).slice(0,40);let id=b+'-p'+z.p,k=2;while(ids.has(id))id=b+'-p'+z.p+'-'+k++;ids.add(id);z.id=id;return z});
  return {info,pags:P.length,ratio,zonas,P,nj};
 }
 function estatTexto(P){
@@ -187,6 +197,40 @@ function detetarZonas(P,soPag){
  }
  return zonas;
 }
+/* Imagens (fotografias) → zonas «imagem» para ampliar. Fica de fora o logótipo:
+   imagens repetidas em várias páginas, as pequenas no cabeçalho/rodapé, a faixa larga do topo da capa
+   e as que ficam sobre o texto «Repórter da Calheta». Também ficam de fora os fundos (com texto por cima) e as imagens dos jogos. */
+function detetarImagens(P,soPag,jogos){
+ const {corpo}=estatTexto(P),out=[],nr=(b,p)=>[b[0]/p.W,b[1]/p.H,(b[2]-b[0])/p.W,(b[3]-b[1])/p.H];
+ const todas=P.flatMap(p=>p.imgs.map(b=>({p,b,r:nr(b,p)})));
+ const igual=(a,b)=>Math.abs(a[0]-b[0])<.012&&Math.abs(a[1]-b[1])<.012&&Math.abs(a[2]-b[2])<.012&&Math.abs(a[3]-b[3])<.012;
+ for(const p of P){
+  if(soPag&&p.n!==soPag)continue;
+  const W=p.W,H=p.H,J=(jogos||[]).filter(z=>z.p===p.n);
+  let L=p.imgs.map(b=>({b,r:nr(b,p),a:(b[2]-b[0])*(b[3]-b[1])/(W*H)}));
+  L=L.filter(im=>{const [x,y,w,h]=im.r,b=im.b;
+   if(im.a>.6)return false;                                                    /* fundo da página */
+   if(P.length>1&&todas.some(o=>o.p!==p&&igual(o.r,im.r)))return false;          /* repete-se noutras páginas: logótipo, decoração */
+   if(im.a<.03&&(y+h<.13||y>.88))return false;                                 /* pequena no cabeçalho ou no rodapé */
+   if(p.n===1&&y<.3&&w/Math.max(h,.001)*(W/H)>2.4&&w>.35)return false;          /* faixa larga do topo da capa (cabeçalho do jornal) */
+   if(p.linhas.some(l=>/rep[óo]rter da calheta/i.test(l.s)&&l.x1>b[0]&&l.x0<b[2]&&l.y>b[1]&&l.y-l.h<b[3]))return false;
+   if(p.linhas.filter(l=>{const cx=(l.x0+l.x1)/2,cy=l.y-l.h/2;return l.h<corpo*1.3&&cx>b[0]&&cx<b[2]&&cy>b[1]&&cy<b[3]}).length>3)return false; /* texto por cima: é um fundo */
+   if(J.some(z=>sobrepoe(z.r,im.r)>.5))return false;
+   return true});
+  /* a mesma foto em camadas (moldura + foto, foto partida em bocados): fica a maior */
+  L.sort((a,b)=>b.a-a.a);const fica=[];L.forEach(im=>{if(!fica.some(o=>sobrepoe(o.r,im.r)>.8))fica.push(im)});
+  fica.sort((a,b)=>a.r[1]-b.r[1]||a.r[0]-b.r[0]).forEach(im=>{const b=im.b;
+   /* legenda: linha curta, de letra pequena, logo por baixo da foto */
+   const leg=p.linhas.filter(l=>l.y-l.h>=b[3]-2&&l.y-l.h-b[3]<H*.03&&l.h<corpo*.98&&(l.x0+l.x1)/2>b[0]&&(l.x0+l.x1)/2<b[2]&&palavras(l.s)<=25).sort((a,c)=>a.y-c.y)[0];
+   out.push({p:p.n,r:im.r.map(v=>Math.round(v*10000)/10000),t:'imagem',ti:leg?leg.s:'',auto:true})});
+ }
+ return out;
+}
+/* Títulos (letra bem maior do que o corpo do texto) → zonas de artigo só à volta do título, com o texto do artigo já preenchido */
+function detetarTitulos(P,soPag){
+ return detetarZonas(P,soPag).filter(z=>z.t==='artigo'&&z.tb&&!/^(n\.?\s*[º°o]\s*\d|ano\s+[ivxlc\d]+$|edi[çc][ãa]o\b)/i.test(z.ti)&&!periodoDe(z.ti)&&/\p{L}{3}/u.test(z.ti))
+  .map(z=>{const t=z.tb;z.r=[Math.max(0,t[0]-.004),Math.max(0,t[1]-.004),Math.min(1-Math.max(0,t[0]-.004),t[2]+.008),Math.min(1-Math.max(0,t[1]-.004),t[3]+.008)].map(v=>Math.round(v*10000)/10000);return z});
+}
 function juntarTexto(L){let out='',prev=null;for(const l of L){if(prev){const gap=Math.abs(l.y-prev.y);const novo=gap>prev.h*1.9||(l.y<prev.y-prev.h);if(/-$/.test(out)&&/^\p{Ll}/u.test(l.s)&&!novo)out=out.slice(0,-1);else out+=novo?'\n\n':' '}out+=l.s;prev=l}return out.replace(/ +/g,' ').trim()}
 
 /* jogos: sudoku (dígitos numa grelha 9×9) e sopa de letras (letras maiúsculas em grelha) */
@@ -235,7 +279,7 @@ async function editorZonas(e){
  if(!e)return;
  const p=PP();p.innerHTML=`<div class="ez"><header class="ez-top"><button class="btn sm" id="ezv">← Edições</button><b>N.º ${e.n}</b><input class="campo ez-tit" id="ezt" value="${esc(e.titulo||'')}" aria-label="Período" placeholder="Período">
   <span class="ez-nav"><button class="btn sm ic" id="ezant" aria-label="Página anterior">‹</button><span id="ezpag">–</span><button class="btn sm ic" id="ezseg" aria-label="Página seguinte">›</button></span>
-  <button class="btn sm" id="ezdes" aria-pressed="false">＋ Desenhar zona</button><button class="btn sm" id="ezjog">🧩 Detetar jogos nesta página</button>
+  <button class="btn sm" id="ezdes" aria-pressed="false">＋ Desenhar zona</button><button class="btn sm" id="ezdet">🔍 Detetar títulos e imagens</button><button class="btn sm" id="ezjog">🧩 Detetar jogos nesta página</button>
   <span class="ez-d"><a class="btn sm" href="#n${e.n}" target="_blank">Ver no jornal ↗</a><button class="btn sm pri" id="ezg">Guardar</button></span></header>
   <div class="ez-meio"><nav class="ez-mini" id="ezmini" aria-label="Páginas"></nav><div class="ez-palco" id="ezpalco"><div class="carrega"><span class="roda"></span>A abrir o PDF…</div></div><aside class="ez-lado" id="ezlado"></aside></div></div>`;
  EZ={e:JSON.parse(JSON.stringify(e)),orig:e,doc:null,pag:1,sel:null,sujo:false,P:{},desenhar:false,modoTb:false};
@@ -250,7 +294,7 @@ async function editorZonas(e){
  $('#ezant').onclick=()=>irPag(EZ.pag-1);$('#ezseg').onclick=()=>irPag(EZ.pag+1);
  $('#ezdes').onclick=()=>{EZ.desenhar=!EZ.desenhar;EZ.modoTb=false;$('#ezdes').setAttribute('aria-pressed',String(EZ.desenhar));$('#ezdes').classList.toggle('ama',EZ.desenhar);$('#ezpalco').classList.toggle('desenhar',EZ.desenhar)};
 $('#ezg').onclick=guardarEZ;
- $('#ezjog').onclick=detetarJogosPagina;
+ $('#ezjog').onclick=detetarJogosPagina;$('#ezdet').onclick=()=>detetarPagina(false);
  window.onbeforeunload=()=>EZ&&EZ.sujo?'':undefined;
  miniaturas();irPag(1);if(EZ.sujoInicial){sujo();aviso('Acertei a grelha dos jogos ligados à mão: confirma e carrega em Guardar.')}
 }
@@ -307,20 +351,24 @@ function ligarRato(){
     if(EZ.modoTb&&EZ.sel){EZ.sel.tb=r;EZ.modoTb=false;$('#ezpalco').classList.remove('desenhar');sujo()}
     else{const ti='Zona '+(EZ.e.zonas.length+1);const z={id:novoId('zona'),p:EZ.pag,r,t:'artigo',ti:''};EZ.e.zonas.push(z);EZ.nova=z;preencherDoPDF(z);EZ.sel=z;EZ.desenhar=false;$('#ezdes').setAttribute('aria-pressed','false');$('#ezdes').classList.remove('ama');$('#ezpalco').classList.remove('desenhar');sujo();contarMini()}}
    desenharZonasEd();ladoEd()}
-  else if(op.mexeu){sujo();desenharZonasEd()}
+  else if(op.mexeu){if(op.z&&op.z.t!=='jogo')delete op.z.auto;sujo();desenharZonasEd()}
   op=null};
 }
 function novoId(base){const ids=new Set(EZ.e.zonas.map(z=>z.id));let id=slug(base),k=2;while(ids.has(id))id=slug(base).slice(0,36)+'-'+k++;return id}
 async function dadosPagina(n){if(!EZ.P[n]){const lib=await pdfLib();EZ.P[n]=await lerPagina(EZ.doc,n,lib)}return EZ.P[n]}
-async function detetarPagina(){
- const b=$('#ezdet');b.disabled=true;b.textContent='A detetar…';
- try{const lib=await pdfLib();/* estatísticas do texto precisam de todas as páginas: lê as que faltam */
-  for(let i=1;i<=EZ.doc.numPages;i++)await dadosPagina(i);
-  const P=Object.values(EZ.P).sort((a,b)=>a.n-b.n),novas=detetarZonas(P,EZ.pag);
-  const ja=EZ.e.zonas.filter(z=>z.p===EZ.pag);let ac=0;
-  novas.forEach(z=>{if(ja.some(o=>sobrepoe(o.r,z.r)>.5))return;z.id=novoId(z.ti||'zona');EZ.e.zonas.push(z);ac++});
-  aviso(ac?`Acrescentei ${ac} ${ac===1?'zona':'zonas'} nesta página.`:'Não encontrei zonas novas nesta página.');if(ac){sujo();contarMini();desenharZonasEd();ladoEd()}}
- catch(e){console.warn(e);aviso('Não foi possível detetar.','err')}b.disabled=false;b.textContent='🔍 Detetar nesta página'}
+/* deteta títulos (zonas de artigo à volta do título) e imagens (sem o logótipo) nesta página ou em todas */
+async function detetarPagina(todas){
+ const b=todas?$('#ezdett'):$('#ezdet'),txt=b?b.textContent:'';if(b){b.disabled=true;b.textContent='A detetar…'}
+ try{for(let i=1;i<=EZ.doc.numPages;i++)await dadosPagina(i);/* o tamanho do corpo do texto mede-se em todas as páginas */
+  const P=Object.values(EZ.P).sort((a,b)=>a.n-b.n),so=todas?0:EZ.pag,jg=EZ.e.zonas.filter(z=>z.t==='jogo');
+  const tits=detetarTitulos(P,so),ims=detetarImagens(P,so,jg);let nt=0,ni=0;
+  /* não repete o que já está marcado: títulos dentro de um artigo ou jogo já marcado, imagens já marcadas */
+  tits.forEach(z=>{if(EZ.e.zonas.some(o=>o.p===z.p&&(o.t==='artigo'||o.t==='jogo'||o.t==='animacao')&&sobrepoe(o.r,z.r)>.5))return;z.id=novoId(z.ti||'artigo');EZ.e.zonas.push(z);nt++});
+  ims.forEach(z=>{if(EZ.e.zonas.some(o=>o.p===z.p&&(o.t==='imagem'||o.t==='jogo')&&sobrepoe(o.r,z.r)>.5))return;z.id=novoId('imagem-p'+z.p);EZ.e.zonas.push(z);ni++});
+  const pl=(n,a,c)=>n+' '+(n===1?a:c),onde=todas?'no jornal todo':'nesta página';
+  aviso(nt||ni?`Acrescentei ${pl(nt,'título','títulos')} e ${pl(ni,'imagem','imagens')} ${onde}. Confirma e apaga o que não interessar.`:`Não encontrei títulos nem imagens novos ${onde}.`);
+  if(nt||ni){sujo();contarMini();desenharZonasEd();ladoEd()}}
+ catch(e){console.warn(e);aviso('Não foi possível detetar.','err')}if(b&&b.isConnected){b.disabled=false;b.textContent=txt}}
 function sobrepoe(a,b){const x=Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0])),y=Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));return x*y/Math.min(a[2]*a[3],b[2]*b[3])}
 
 /* ---------- propriedades da zona ---------- */
@@ -328,10 +376,11 @@ function ladoEd(){
  const L=$('#ezlado');const z=EZ.sel;
  if(!z){const zs=EZ.e.zonas.filter(q=>q.p===EZ.pag);
   L.innerHTML=`<h3>Página ${EZ.pag}</h3>${zs.length?`<ul class="ezlista">${zs.map(q=>`<li><button data-sel="${esc(q.id)}">${ICONE[q.t]} ${esc(q.ti||q.q||TIPOS_ZONA[q.t])}</button></li>`).join('')}</ul>`:'<p class="nota">Não há zonas nesta página.</p>'}
+  <div class="acoes"><button class="btn sm" id="ezdett">🔍 Detetar títulos e imagens em todas as páginas</button>${zs.some(q=>q.auto&&(q.t==='artigo'||q.t==='imagem'))?'<button class="btn sm perigo" id="ezauto">Apagar as detetadas nesta página</button>':''}</div>
   <fieldset class="ezanim"><legend>🎬 Animações do Canva nesta página</legend>${(EZ.e.anims||{})[EZ.pag]?`<video src="" data-src="${esc(EZ.e.anims[EZ.pag])}" muted playsinline controls style="width:100%;border-radius:8px"></video><div class="acoes"><button class="btn sm" data-anim="trocar">Trocar o vídeo</button><button class="btn sm perigo" data-anim="tirar">Tirar</button></div>`:`<p class="nota">No Canva: Partilhar → Transferir → <b>MP4</b>, escolhe só esta página (${EZ.pag}). No jornal online o vídeo passa quando a página aparece e no fim fica a página normal, com as zonas.</p><button class="btn sm" data-anim="carregar">＋ Carregar o MP4 desta página</button>`}<p class="msg" id="ezam" role="status"></p></fieldset>
-  <div class="dica"><b>Como funciona</b><ul><li>Clica numa zona para a escolher; arrasta para a mudar de sítio e puxa os cantos para a ajustar.</li><li><b>＋ Desenhar zona</b>: arrasta sobre a página (o título e o texto vêm do PDF) ou dá só um clique para pôr um <b>ícone</b> de artigo. Serve para marcar um artigo, uma sondagem, um jogo, um título para animar ou um áudio/vídeo.</li><li>Nos jogos, a zona tem de ficar <b>exatamente</b> por cima da grelha impressa.</li><li>No fim, <b>Guardar</b>.</li></ul></div>`;
+  <div class="dica"><b>Como funciona</b><ul><li>Clica numa zona para a escolher; arrasta para a mudar de sítio e puxa os cantos para a ajustar.</li><li><b>＋ Desenhar zona</b>: arrasta sobre a página (o título e o texto vêm do PDF) ou dá só um clique para pôr um <b>ícone</b> de artigo. Serve para marcar um artigo, uma sondagem, um jogo, um título para animar ou um áudio/vídeo.</li><li><b>🔍 Detetar títulos e imagens</b>: marca os títulos (artigos) e as fotografias desta página; o logótipo fica de fora.</li><li>Nos jogos, a zona tem de ficar <b>exatamente</b> por cima da grelha impressa.</li><li>No fim, <b>Guardar</b>.</li></ul></div>`;
   L.querySelectorAll('video[data-src]').forEach(async v=>{v.src=await urlMedia(v.dataset.src)});
-  L.onclick=ev=>{const a=ev.target.closest('[data-anim]');if(a)return animCanva(a.dataset.anim,a);const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
+  L.onclick=ev=>{if(ev.target.closest('#ezdett'))return detetarPagina(true);if(ev.target.closest('#ezauto')){const n=EZ.e.zonas.length;EZ.e.zonas=EZ.e.zonas.filter(q=>!(q.p===EZ.pag&&q.auto&&(q.t==='artigo'||q.t==='imagem')));aviso('Apaguei '+(n-EZ.e.zonas.length)+' zonas detetadas nesta página.');sujo();contarMini();desenharZonasEd();ladoEd();return}const a=ev.target.closest('[data-anim]');if(a)return animCanva(a.dataset.anim,a);const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
  const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
  const escolha=EZ.nova===z?`<div class="ezesc"><b>O que é esta zona?</b><div class="ezesc-b">${[['artigo','📰','Artigo'],['imagem','🔍','Imagem (ampliar)'],['animacao','✨','Só animação'],['sondagem','🗳️','Sondagem'],['jogo','🧩','Jogo'],['media','🎧','Áudio / vídeo']].map(([t,i,n])=>`<button class="btn sm${z.t===t?' pri':''}" data-tipo="${t}">${i} ${n}</button>`).join('')}</div></div>`:'';
  let h=escolha+`<div class="ezl-top"><h3>${ICONE[z.t]} ${TIPOS_ZONA[z.t]}</h3><button class="btn sm ic" data-acao="fechar" aria-label="Fechar">✕</button></div>
@@ -374,7 +423,7 @@ function ladoEd(){
  h+=`<p class="nota ezid">Ligação: <code>#n${EZ.e.n}/p${z.p}/${esc(z.id)}</code></p><div class="acoes"><button class="btn sm perigo" data-acao="apagar">Apagar zona</button></div>`;
  L.innerHTML=h;
  L.querySelectorAll('[data-src]').forEach(async el=>{el.src=await urlMedia(el.dataset.src)});
- L.oninput=ev=>{const el=ev.target,k=el.dataset.k;if(el.dataset.leg!=null){z.fotos[+el.dataset.leg].l=el.value;return sujo()}if(!k)return;
+ L.oninput=ev=>{const el=ev.target,k=el.dataset.k;if(z.t!=='jogo')delete z.auto;if(el.dataset.leg!=null){z.fotos[+el.dataset.leg].l=el.value;return sujo()}if(!k)return;
   if(['ti','s','au','tx','q','yt'].includes(k)){z[k]=el.value;if(k==='ti'||k==='q')desenharZonasEd()}
   else if(k==='o')z.o=el.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,8);
   else if(k==='gd'){z.g=z.g||{area:[0,0,1,1]};z.g.d=el.value.split('\n').slice(0,9).map(r=>r.replace(/[^0-9.]/g,'').replace(/\./g,'0').padEnd(9,'0').slice(0,9)).join('').padEnd(81,'0');delete z.g.s}
@@ -491,6 +540,7 @@ function pAjuda(){
  <li><b>Fazer o jornal no Canva</b>, como sempre (já não é preciso pôr códigos QR).</li>
  <li><b>Exportar em PDF Padrão</b> (Partilhar → Transferir → PDF Padrão). Assim o texto continua a ser texto e a app encontra os títulos e os jogos.</li>
  <li><b>Edições → Nova edição a partir do PDF</b>. Confirma o número e o período. A edição fica em <b>rascunho</b>.</li>
+ <li><b>Títulos e imagens</b> são detetados sozinhos ao carregar o PDF (sem o logótipo); confirma-os e apaga o que não interessar. Para os procurar outra vez: <b>🔍 Detetar títulos e imagens</b>.</li>
  <li><b>Marcar zonas</b> à mão: <b>＋ Desenhar zona</b> e arrastar sobre a página (o título e o texto vêm do PDF). Tipos:
   <ul><li><b>Artigo</b>: comentários (moderados), emojis, partilha, texto para ouvir, mais fotos, áudio da entrevista e vídeo do YouTube.</li>
   <li><b>Sondagem / pergunta</b>: «abre o jornal online e vota aqui». Com opções, aberta, ou as duas.</li>

@@ -44,7 +44,7 @@ function desenharLateral(){
   h+=`<h2 class="lat-tit">🗳️ ${esc(z.q||'Sondagem')}</h2>`;
   if((z.o||[]).length){const s=(CONT[z.id]||{}).s||{},tot=Object.values(s).reduce((a,b)=>a+b,0),meu=(MEUS[z.id]||{}).s;
    h+=`<div class="sond${meu!=null?' votou':''}">${z.o.map((o,i)=>{const n=s[i]||0,pc=tot?Math.round(n*100/tot):0;return `<button class="op${String(meu)===String(i)?' meu':''}" data-voto="${i}"><span class="bar" style="width:${meu!=null?pc:0}%"></span><span class="ot">${esc(o)}</span>${meu!=null?`<span class="pc">${pc}%</span>`:''}</button>`}).join('')}</div>
-   <p class="nota">${meu!=null?`${tot} ${tot===1?'voto':'votos'} · podes mudar o teu voto até a sondagem fechar.`:'Um voto por aparelho. Os resultados aparecem depois de votares.'}</p>`}
+   <p class="nota">${meu!=null?`${tot} ${tot===1?'voto':'votos'} · podes mudar o teu voto até a sondagem fechar.`:'Um voto por aparelho.'}</p>`+graficoSondagem(z,s,tot)}
   if(z.aberta)h+=htmlComentarios(z,'pergunta','✍️ As vossas respostas','Escreve a tua resposta…');
   h+=`<div class="acoes"><button class="btn" id="bshare">↗ Partilhar esta pergunta</button></div>`;
  }else if(z.t==='media'){
@@ -129,6 +129,15 @@ function ouvir(t,b){if(!('speechSynthesis' in window)){aviso('Este browser não 
 
 /* ---------- partilha ---------- */
 function urlZona(z){return CONFIG.base+'#n'+ED.n+'/p'+z.p+'/'+z.id}
+/* gráfico da sondagem: com menos de VOTOS_MIN votos mostra valores de exemplo (sempre os mesmos para esta pergunta), marcados como exemplo; a partir daí, os resultados reais */
+const VOTOS_MIN=10,CORES_GRAF=['#1f6f8b','#e0a400','#c0392b','#2e8b57','#7d4cb0','#e67e22','#5d6d7e','#16a085'];
+function graficoSondagem(z,s,tot){
+ const o=z.o||[];if(!o.length)return '';const real=tot>=VOTOS_MIN;
+ let v;if(real)v=o.map((_,i)=>s[i]||0);else{let h=0;for(const c of String(z.id||z.q))h=(h*31+c.charCodeAt(0))>>>0;const rnd=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296};v=o.map(()=>1+Math.round(rnd()*9))}
+ const sum=v.reduce((a,b)=>a+b,0)||1,max=Math.max(...v)||1;
+ return `<figure class="graf${real?'':' ex'}" aria-label="${real?'Resultados da sondagem':'Gráfico de exemplo'}"><div class="graf-b">${o.map((t,i)=>{const pc=Math.round(v[i]*100/sum);return `<div class="gb"><span class="gv">${real?pc+'%':''}</span><span class="gc" style="height:${Math.max(4,v[i]*100/max)}%;background:${CORES_GRAF[i%CORES_GRAF.length]}"></span><span class="gl">${esc(t)}</span></div>`}).join('')}</div>
+  <figcaption>${real?`Resultados reais · ${tot} votos`:`Exemplo: os resultados reais aparecem a partir de ${VOTOS_MIN} votos${tot?` (faltam ${VOTOS_MIN-tot})`:''}`}</figcaption></figure>`;
+}
 async function imagemZona(z){
  /* recorte da zona com a faixa do jornal, para as redes sociais */
  const pg=await DOC.getPage(z.p),vp0=pg.getViewport({scale:1}),[x,y,w,h]=z.r,s=Math.min(3,1400/(w*vp0.width));

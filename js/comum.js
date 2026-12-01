@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.8.3';
+const VERSAO='2.9.0';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.9.0','01/12/2026',['Ao carregar o PDF, a app deteta sozinha os títulos (zona de artigo à volta do título, com o texto já preenchido) e as imagens (zona para ampliar, com a legenda se houver). O logótipo fica de fora: o do cabeçalho, o da capa e o que se repete nas páginas; também os fundos com texto por cima.','No editor de zonas: «🔍 Detetar títulos e imagens» nesta página, «em todas as páginas» e «Apagar as detetadas nesta página». Não repete o que já está marcado.','As fotos recortadas por molduras do Canva ficam com a zona do tamanho do que se vê.','Sondagens com gráfico de barras: com menos de 10 votos mostra um gráfico de exemplo (com valores ao acaso, marcado como exemplo); a partir de 10 votos mostra os resultados reais.']],
  ['2.8.3','01/12/2026',['Quando a sessão não chega ao servidor, a app explica que a causa costuma ser um bloqueador de anúncios (como o AdGuard) e como o pôr nas exceções.']],
  ['2.8.2','01/12/2026',['Corrigido o login do professor: a app passa a usar a chave pública clássica do Supabase, que não substitui a sessão do professor pela de visitante.']],
  ['2.8.1','01/12/2026',['Diagnóstico mais completo quando o servidor recusa a sessão.']],
@@ -135,7 +136,7 @@ const AJUDA_SERVIDOR='A sessão não está a chegar ao servidor. Quase sempre é
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.8.3');
+  await loadScript('lib/supabase.js?v=2.9.0');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -150,7 +151,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.8.3');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.9.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}
