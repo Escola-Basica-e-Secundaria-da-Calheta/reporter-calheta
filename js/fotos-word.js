@@ -123,7 +123,7 @@ function pWord(){
    catch(e){console.warn(e);erros.push(e.message==='antigo'?`${file.name}: é do formato antigo (.doc). Abre-o no Word e faz Ficheiro → Guardar como → Documento do Word (.docx).`:e.message==='formato'?`${file.name}: não é um documento Word, PowerPoint, Excel ou LibreOffice.`:`${file.name}: não foi possível abrir (pode estar protegido com palavra-passe ou falta a ligação à internet).`)}}
   if(PABA!=='word')return;pWord();const m2=$('#wm');m2.className=erros.length?'msg err':'msg ok';m2.textContent=(erros.length<fs.length?`${novas} ${novas===1?'foto encontrada':'fotos encontradas'}. `:'')+erros.join(' ')};
  $('#wbt').onclick=()=>inp.click();inp.onchange=()=>juntar(inp.files);
- drop.ondragover=ev=>{ev.preventDefault();drop.style.outline='3px dashed var(--ink)'};drop.ondragleave=()=>{drop.style.outline=''};
+ drop.ondragover=ev=>{ev.preventDefault();drop.style.outline='3px dashed var(--tinta)'};drop.ondragleave=()=>{drop.style.outline=''};
  drop.ondrop=ev=>{ev.preventDefault();drop.style.outline='';juntar(ev.dataTransfer.files)};
  pane().onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.wfoto){const [di,fi]=d.wfoto.split(':').map(Number),f=wfA(wordF[di].fotos[fi]);return baixar(f.blob,f.nome)}

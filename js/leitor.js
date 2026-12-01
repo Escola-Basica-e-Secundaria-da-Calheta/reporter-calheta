@@ -1,22 +1,22 @@
 /* Repórter da Calheta · Participa 2.0 — leitor do jornal em folhear (pdf.js + StPageFlip) */
 'use strict';
 let EDS=[],ED=null,DOC=null,NP=0,RATIO=1.414,FLIP=null,CUR=0,MODO_PAG=LS.get('p2-modo','auto'),DUPLA=false,PW=300,PH=420;
-let CONT={},MEUS={},COMS=[],ZOOM=1,PRIMEIRA_ROTA=true;
+let CONT={},MEUS={},COMS=[],ZOOM=1,PRIMEIRA_ROTA=true,ABRIR_N=0,DOC_K='';
 const IMG=new Map(),COR=new Map();   // páginas desenhadas (chave "i@largura") e cor do papel de cada página
 const VISTAS=new Set();
 
 /* ---------- rotas ---------- */
 function rota(){
- const h=decodeURIComponent(location.hash.slice(1));
+ let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}
  if(h==='painel'||h.startsWith('painel'))return abrirPainel();
  fecharPainelProf();
  if(h==='arquivo')return verArquivo();
  if(h==='acessibilidade')return verAcessibilidade();
  const m=h.match(/^n(\d+)(?:\/p(\d+))?(?:\/([\w-]+))?$/);
- if(m)return abrirEdicao(Number(m[1]),m[2]?Number(m[2]):1,m[3]||null);
+ if(m)return abrirEdicao(Number(m[1]),m[2]?Number(m[2]):null,m[3]||null);
  const vis=visiveis();
- if(vis.length)return abrirEdicao(vis[vis.length-1].n,1,null);
- abrirEdicao(null,1,null);
+ if(vis.length)return abrirEdicao(vis[vis.length-1].n,null,null);
+ abrirEdicao(null,null,null);
 }
 function visiveis(){return EDS.filter(e=>prof||e.pub!==false)}
 
@@ -26,7 +26,7 @@ async function iniciar(){
  await carregarEdicoes();
  window.addEventListener('hashchange',rota);
  setTimeout(async()=>{await verificarServidor();if(!SAUDE.ok&&ED){const f=$('#faixa');f.hidden=false;f.textContent=prof?'⚠️ '+AJUDA_SERVIDOR:'As reações, votos e comentários não estão a funcionar neste browser. Se usas um bloqueador de anúncios (AdGuard, uBlock…), põe este site nas exceções. Podes continuar a ler o jornal.'}},1500);
- window.addEventListener('resize',debounce(()=>{if(ED&&!$('#painelprof:not([hidden])'))montarLivro()},180));
+ window.addEventListener('resize',debounce(()=>{if($('#lat.aberto')){const l=window.innerWidth>=900;document.body.classList.toggle('lat-lado',l);document.body.classList.toggle('lat-baixo',!l)}if(ED&&!$('#app').hidden&&!$('#painelprof:not([hidden])'))montarLivro()},180));
  document.addEventListener('keydown',teclas);
  document.addEventListener('fullscreenchange',()=>{document.body.classList.toggle('fs',!!document.fullscreenElement);setTimeout(montarLivro,120)});
  rota();
@@ -45,7 +45,7 @@ async function abrirEdicao(n,pag,zid){
  const app=$('#app');app.hidden=false;$('#arquivo').hidden=true;$('#pagina-info').hidden=true;
  if(!e){mostrarErro(EDS.length?'Esta edição não existe.':'Ainda não há edições do jornal online.');return}
  if(e.pub===false&&!prof){mostrarErro('Este número ainda não saiu. Volta daqui a uns dias!');return}
- const mesma=ED&&ED.n===e.n&&ED.pdf===e.pdf&&DOC;
+ const mesma=DOC&&DOC_K===e.n+'|'+e.pdf,tk=++ABRIR_N;
  ED=e;document.title='Repórter da Calheta · n.º '+e.n+(e.titulo?' · '+e.titulo:'');
  $('#ed-titulo').textContent='N.º '+e.n+(e.titulo?' · '+e.titulo:'');
  $('#faixa').hidden=!(e.pub===false||e.exemplo||modo==='erro');
@@ -53,14 +53,14 @@ async function abrirEdicao(n,pag,zid){
  if(!mesma){
   $('#livro').innerHTML='<div class="carrega"><span class="roda"></span>A abrir o jornal…</div>';
   IMG.forEach(u=>URL.revokeObjectURL(u));IMG.clear();COR.clear();VISTAS.clear();
-  try{const lib=await pdfLib();if(DOC)DOC.destroy();DOC=await lib.getDocument({url:await urlMedia(e.pdf),disableAutoFetch:false}).promise;NP=DOC.numPages;
-   const p1=await DOC.getPage(1),vp=p1.getViewport({scale:1});RATIO=vp.height/vp.width}
-  catch(err){console.warn(err);mostrarErro('Não foi possível abrir o PDF desta edição. Verifica a ligação à internet e tenta outra vez.');return}
+  try{const lib=await pdfLib(),d=await lib.getDocument({url:await urlMedia(e.pdf),disableAutoFetch:false}).promise;if(tk!==ABRIR_N){d.destroy();return}
+   if(DOC)DOC.destroy();DOC=d;DOC_K='';NP=DOC.numPages;const p1=await DOC.getPage(1),vp=p1.getViewport({scale:1});RATIO=vp.height/vp.width;DOC_K=e.n+'|'+e.pdf;if(tk!==ABRIR_N)return}
+  catch(err){console.warn(err);if(tk===ABRIR_N)mostrarErro('Não foi possível abrir o PDF desta edição. Verifica a ligação à internet e tenta outra vez.');return}
   CUR=Math.max(0,Math.min(NP-1,(pag||1)-1));
   carregarInteracoes();
- }else CUR=Math.max(0,Math.min(NP-1,(pag||1)-1));
+ }else if(pag){CUR=Math.max(0,Math.min(NP-1,pag-1));if(FLIP){try{FLIP.destroy()}catch(e){}FLIP=null}}
  montarLivro();
- if(zid){const z=(ED.zonas||[]).find(x=>x.id===zid);if(z)setTimeout(()=>abrirZona(z,PRIMEIRA_ROTA?'partilha':'app'),350)}
+ if(zid){const z=(ED.zonas||[]).find(x=>x.id===zid),o=PRIMEIRA_ROTA?'partilha':'app';if(z&&z.t!=='animacao')setTimeout(()=>z.t==='imagem'?ampliarImagem(z):abrirZona(z,o),350)}
  if(PRIMEIRA_ROTA||!mesma)registar('_ed',PRIMEIRA_ROTA&&zid?'partilha':'app');
  PRIMEIRA_ROTA=false;
 }
@@ -70,7 +70,7 @@ async function carregarInteracoes(){
  try{const [c,m,k]=await Promise.all([db.contagens(n),db.meus(n),db.aprovados(n)]);if(!ED||ED.n!==n)return;CONT=c;MEUS=m;COMS=k;atualizarPilulas()}catch(e){console.warn(e)}
 }
 function registar(z,origem){if(!ED||ED.exemplo&&modo==='online')return;const k=ED.n+'|'+z;if(sessionStorage.getItem('p2v'+k))return;try{sessionStorage.setItem('p2v'+k,1)}catch(e){}db.visita(ED.n,z,origem||'app').catch(()=>{})}
-function mostrarErro(t){$('#livro').innerHTML=`<div class="carrega erro"><p>${esc(t)}</p><p><a class="btn" href="#arquivo">Ver todas as edições</a></p></div>`;$('#contador').textContent='–'}
+function mostrarErro(t){ABRIR_N++;if(FLIP){try{FLIP.destroy()}catch(e){}FLIP=null}if(ZOOM>1)fecharZoom();fecharLateral();ED=null;$('#ant').disabled=$('#seg').disabled=true;$('#faixa').hidden=modo!=='erro';$('#livro').innerHTML=`<div class="carrega erro"><p>${esc(t)}</p><p><a class="btn" href="#arquivo">Ver todas as edições</a></p></div>`;$('#contador').textContent='–'}
 
 /* ---------- montar o livro (StPageFlip) ---------- */
 function medidas(){
@@ -99,7 +99,7 @@ function montarLivro(){
 function visiveisAgora(){if(!DUPLA||CUR===0)return [CUR];const a=CUR%2===1?CUR:CUR-1;return [a,a+1].filter(i=>i>=0&&i<NP)}
 function depoisDeVirar(){
  const v=visiveisAgora();
- $('#contador').textContent=(v.length>1?(v[0]+1)+'–'+(v[1]+1):(v[0]+1))+' / '+NP;
+ const t=(v.length>1?(v[0]+1)+'–'+(v[1]+1):(v[0]+1))+' / '+NP;$('#contador').textContent=t;$('#contador').setAttribute('aria-label','Página '+t.replace('/','de')+' (escolher a página)');
  $('#ant').disabled=CUR<=0;$('#seg').disabled=v[v.length-1]>=NP-1;
  const want=new Set();v.forEach(i=>{for(let d=-2;d<=3;d++)if(i+d>=0&&i+d<NP)want.add(i+d)});
  [...want].sort((a,b)=>Math.abs(a-v[0])-Math.abs(b-v[0])).forEach(i=>{pedirPagina(i,larguraRender());});
@@ -187,20 +187,21 @@ function seguinte(){if(!FLIP)return;if(ZOOM>1){const v=visiveisAgora();return ir
 function anterior(){if(!FLIP)return;if(ZOOM>1){const v=visiveisAgora();return irPara(v[0]-(DUPLA?2:1))}FLIP.flipPrev()}
 function teclas(ev){
  if(ev.target.closest('input,textarea,select,[contenteditable]'))return;
- if(!$('#painelprof').hidden)return;
+ if(!$('#painelprof').hidden){const m=[...$$('.modal.aberto')].pop();if(ev.key==='Escape'&&m){fecharModal(m);ev.preventDefault()}return}
+ if($('#app').hidden)return;
  if(ev.key==='Escape'){if(fecharTopo())ev.preventDefault();return}
- if($('.modal.aberto'))return;
+ if($('.modal.aberto')||!$('#grelha').hidden)return;
  if(ev.key==='ArrowRight'||ev.key==='PageDown'){seguinte();ev.preventDefault()}
  else if(ev.key==='ArrowLeft'||ev.key==='PageUp'){anterior();ev.preventDefault()}
  else if(ev.key==='Home'){irPara(0)}else if(ev.key==='End'){irPara(NP-1)}
  else if(ev.key==='+'||ev.key==='='){mudarZoom(1)}else if(ev.key==='-'){mudarZoom(-1)}
 }
-function fecharTopo(){const m=[...$$('.modal.aberto')].pop();if(m){fecharModal(m);return true}if($('#lat.aberto')){fecharLateral();return true}if(!$('#grelha').hidden){$('#grelha').hidden=true;return true}if(ZOOM>1){ZOOM=1;fecharZoom();return true}return false}
+function fecharTopo(){const m=[...$$('.modal.aberto')].pop();if(m){fecharModal(m);return true}if(fecharMenu())return true;if($('#lat.aberto')){fecharLateral();return true}if(!$('#grelha').hidden){$('#grelha').hidden=true;$('#bgrelha').focus();return true}if(ZOOM>1){ZOOM=1;fecharZoom();return true}return false}
 
 /* ---------- zoom (ampliar) ---------- */
 const ZN=[1,1.5,2,3,4];
 function mudarZoom(d,foco){const i=ZN.findIndex(z=>z>=ZOOM-1e-6);const ni=Math.max(0,Math.min(ZN.length-1,(i<0?0:i)+d));ZOOM=ZN[ni];if(ZOOM>1)abrirZoom(foco);else fecharZoom()}
-function abrirZoom(foco){
+function abrirZoom(foco){if(!FLIP){ZOOM=1;return}
  const zv=$('#zoomv');const prev=zv.hidden?null:{sx:zv.scrollLeft/(zv.scrollWidth||1),sy:zv.scrollTop/(zv.scrollHeight||1)};
  zv.hidden=false;document.body.classList.add('zoom');
  const v=visiveisAgora(),w=Math.round(PW*ZOOM),h=Math.round(PH*ZOOM);
@@ -216,6 +217,9 @@ function fecharZoom(){ZOOM=1;const zv=$('#zoomv');zv.hidden=true;zv.innerHTML=''
  let ult=0,pts=new Map(),d0=0,z0=1;
  const palco=()=>$('#palco');
  document.addEventListener('dblclick',ev=>{if(!ev.target.closest('#palco')||ev.target.closest('button'))return;const p=ev.target.closest('.pagina');let f=null;if(p){const r=p.getBoundingClientRect();f=[(ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height]}if(ZOOM>1)fecharZoom();else{ZOOM=2;abrirZoom(f)}});
+ let sw=null;
+ document.addEventListener('touchstart',ev=>{sw=ev.touches.length===1&&ev.target.closest('#livro .zn,#livro .zb,#livro .zi')?{x:ev.touches[0].clientX,y:ev.touches[0].clientY,t:Date.now()}:null},{passive:true});
+ document.addEventListener('touchend',ev=>{if(!sw||!ev.changedTouches.length)return;const dx=ev.changedTouches[0].clientX-sw.x,dy=ev.changedTouches[0].clientY-sw.y,r=Date.now()-sw.t<600;sw=null;if(r&&Math.abs(dx)>40&&Math.abs(dy)<Math.abs(dx)/2)dx<0?seguinte():anterior()},{passive:true});
  document.addEventListener('touchstart',ev=>{if(!ev.target.closest('#palco'))return;if(ev.touches.length===2){d0=Math.hypot(ev.touches[0].clientX-ev.touches[1].clientX,ev.touches[0].clientY-ev.touches[1].clientY);z0=ZOOM}},{passive:true});
  document.addEventListener('touchmove',ev=>{if(ev.touches.length!==2||!d0||!ev.target.closest('#palco'))return;const d=Math.hypot(ev.touches[0].clientX-ev.touches[1].clientX,ev.touches[0].clientY-ev.touches[1].clientY);const k=d/d0;
   const zi=$('#zoomv .zoomin');if(zi)zi.style.transform=`scale(${Math.max(.5,Math.min(3,k))})`;else $('#livro').style.transform=`scale(${Math.max(.8,Math.min(2.5,k))})`},{passive:true});
@@ -227,11 +231,11 @@ function fecharZoom(){ZOOM=1;const zv=$('#zoomv');zv.hidden=true;zv.innerHTML=''
 function abrirGrelha(){
  const g=$('#grelha');g.hidden=false;
  g.innerHTML=`<div class="grelha-top"><b>Todas as páginas</b><button class="btn ic" id="gfechar" aria-label="Fechar">✕</button></div><div class="grelha-in">${Array.from({length:NP},(_,i)=>`<button class="mini${visiveisAgora().includes(i)?' atual':''}" data-ir="${i}" aria-label="Ir para a página ${i+1}"><span class="mimg" style="aspect-ratio:1/${RATIO}"><img alt="" data-mini="${i}"></span><span>${i+1}</span></button>`).join('')}</div>`;
- $('#gfechar').onclick=()=>{g.hidden=true};
+ $('#gfechar').onclick=()=>{g.hidden=true;$('#bgrelha').focus()};
  g.querySelector('.grelha-in').onclick=ev=>{const b=ev.target.closest('[data-ir]');if(!b)return;g.hidden=true;irPara(Number(b.dataset.ir))};
  const io=new IntersectionObserver(es=>es.forEach(async en=>{if(!en.isIntersecting)return;io.unobserve(en.target);const i=Number(en.target.dataset.mini);const k=chaveImg(i);if(k){en.target.src=IMG.get(k);return}const key=i+'@200';if(!IMG.has(key)){try{IMG.set(key,await desenhar(i,200))}catch(e){return}}en.target.src=IMG.get(key)}),{root:g,rootMargin:'200px'});
  g.querySelectorAll('[data-mini]').forEach(im=>io.observe(im));
- const a=g.querySelector('.atual');if(a)a.scrollIntoView({block:'center'});
+ const a=g.querySelector('.atual');if(a){a.scrollIntoView({block:'center'});a.focus({preventScroll:true})}
 }
 
 /* ---------- ecrã inteiro ---------- */
@@ -239,22 +243,23 @@ function ecraInteiro(){const el=document.documentElement;if(document.fullscreenE
 
 /* ---------- menu "mais" ---------- */
 function menuMais(btn){
- const m=$('#menumais');if(!m.hidden){m.hidden=true;return}
- m.innerHTML=`<button data-m="modo">${DUPLA?'📄 Ver uma página de cada vez':'📖 Ver em página dupla'}</button>
- <button data-m="primeira">⏮ Ir para a primeira página</button><button data-m="ultima">⏭ Ir para a última página</button>
- <button data-m="pdf">⬇️ Descarregar o PDF</button><button data-m="arquivo">🗂 Todas as edições</button>
- <button data-m="acess">♿ Acessibilidade</button><button data-m="painel">🔐 Painel do professor</button><p class="nota" style="margin:6px 14px">Participa ${VERSAO}</p>`;
- m.hidden=false;
- m.onclick=async ev=>{const b=ev.target.closest('[data-m]');if(!b)return;m.hidden=true;const a=b.dataset.m;
+ const m=$('#menumais');if(!m.hidden){fecharMenu();return}
+ m.innerHTML=`<button role="menuitem" data-m="modo">${DUPLA?'📄 Ver uma página de cada vez':'📖 Ver em página dupla'}</button>
+ <button role="menuitem" data-m="primeira">⏮ Ir para a primeira página</button><button role="menuitem" data-m="ultima">⏭ Ir para a última página</button>
+ <button role="menuitem" data-m="pdf">⬇️ Descarregar o PDF</button><button role="menuitem" data-m="arquivo">🗂 Todas as edições</button>
+ <button role="menuitem" data-m="acess">♿ Acessibilidade</button><button role="menuitem" data-m="painel">🔐 Painel do professor</button><p class="nota" role="none" style="margin:6px 14px">Participa ${VERSAO}</p>`;
+ m.hidden=false;btn.setAttribute('aria-expanded','true');m.querySelector('button').focus();
+ m.onclick=async ev=>{const b=ev.target.closest('[data-m]');if(!b)return;fecharMenu();const a=b.dataset.m;
   if(a==='modo'){MODO_PAG=DUPLA?'unica':'dupla';LS.set('p2-modo',MODO_PAG);montarLivro()}
   else if(a==='primeira')irPara(0);else if(a==='ultima')irPara(NP-1);
-  else if(a==='pdf'){const u=await urlMedia(ED.pdf);const x=document.createElement('a');x.href=u;x.download='Reporter-da-Calheta-n'+ED.n+'.pdf';x.target='_blank';x.rel='noopener';document.body.appendChild(x);x.click();x.remove()}
+  else if(a==='pdf'&&ED){const u=await urlMedia(ED.pdf);const x=document.createElement('a');x.href=u;x.download='Reporter-da-Calheta-n'+ED.n+'.pdf';x.target='_blank';x.rel='noopener';document.body.appendChild(x);x.click();x.remove()}
   else if(a==='arquivo')location.hash='arquivo';else if(a==='acess')location.hash='acessibilidade';else if(a==='painel')location.hash='painel'};
- setTimeout(()=>document.addEventListener('click',function f(ev){if(!ev.target.closest('#menumais,#bmais')){m.hidden=true;document.removeEventListener('click',f)}}),0);
+ setTimeout(()=>document.addEventListener('click',function f(ev){if(!ev.target.closest('#menumais,#bmais')){fecharMenu(true);document.removeEventListener('click',f)}}),0);
 }
+function fecharMenu(semFoco){const m=$('#menumais');if(m.hidden)return false;m.hidden=true;$('#bmais').setAttribute('aria-expanded','false');if(!semFoco)$('#bmais').focus();return true}
 
 /* ---------- arquivo ---------- */
-async function verArquivo(){
+async function verArquivo(){ABRIR_N++;
  $('#app').hidden=true;fecharLateral();const a=$('#arquivo');a.hidden=false;$('#pagina-info').hidden=true;
  const vis=visiveis().slice().reverse();
  a.innerHTML=`<header class="topo-simples"><a href="#" class="logo">Repórter da Calheta</a></header><main class="arq"><h1>Todas as edições</h1>
@@ -263,7 +268,7 @@ async function verArquivo(){
  const lib=await pdfLib();
  for(const e of vis){try{const d=await lib.getDocument({url:await urlMedia(e.pdf)}).promise,pg=await d.getPage(1),vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:360/vp0.width}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;const im=a.querySelector(`[data-capa="${e.n}"]`);if(im)im.src=c.toDataURL('image/jpeg',.8);d.destroy()}catch(err){console.warn(err)}}
 }
-function verAcessibilidade(){
+function verAcessibilidade(){ABRIR_N++;
  $('#app').hidden=true;$('#arquivo').hidden=true;const p=$('#pagina-info');p.hidden=false;
  p.innerHTML=`<header class="topo-simples"><a href="#" class="logo">Repórter da Calheta</a></header><main class="arq texto"><h1>Acessibilidade</h1>
  <p>O jornal online da Escola Básica e Secundária da Calheta procura cumprir o Decreto-Lei n.º 83/2018 (EN 301 549 / WCAG 2.1 nível AA). O estado atual é <b>parcialmente conforme</b>: as páginas do jornal são imagens do PDF, por isso em cada artigo marcado há o texto completo, com o botão <b>Ouvir</b>.</p>
@@ -276,9 +281,9 @@ function ligarBarra(){
  $('#ant').onclick=anterior;$('#seg').onclick=seguinte;
  $('#bgrelha').onclick=abrirGrelha;$('#zmais').onclick=()=>mudarZoom(1);$('#zmenos').onclick=()=>mudarZoom(-1);
  $('#bfs').onclick=ecraInteiro;if(!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen))$('#bfs').hidden=true;
- $('#bpart').onclick=()=>partilhar({titulo:'Repórter da Calheta · n.º '+ED.n,url:CONFIG.base+'#n'+ED.n+'/p'+(visiveisAgora()[0]+1),texto:'Lê o jornal da Escola Básica e Secundária da Calheta online!'});
+ $('#bpart').onclick=()=>ED&&partilhar({titulo:'Repórter da Calheta · n.º '+ED.n,url:CONFIG.base+'#n'+ED.n+'/p'+(visiveisAgora()[0]+1),texto:'Lê o jornal da Escola Básica e Secundária da Calheta online!'});
  $('#bmais').onclick=e=>menuMais(e.currentTarget);
- $('#contador').onclick=()=>{const v=prompt('Ir para a página (1–'+NP+'):',String(CUR+1));const n=Number(v);if(n>=1&&n<=NP)irPara(n-1)};
+ $('#contador').onclick=()=>{if(!FLIP)return;const v=prompt('Ir para a página (1–'+NP+'):',String(CUR+1));const n=Number(v);if(n>=1&&n<=NP)irPara(n-1)};
  $('#zmenos').disabled=true;
  /* zonas laterais para virar com um clique no computador */
  $('#palco').addEventListener('click',ev=>{if(ev.target.id==='palco'||ev.target.id==='livro'){const r=$('#palco').getBoundingClientRect();if(ev.clientX<r.left+r.width/2)anterior();else seguinte()}});

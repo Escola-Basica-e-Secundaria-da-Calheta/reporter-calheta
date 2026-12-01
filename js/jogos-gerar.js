@@ -86,7 +86,7 @@ const XADREZ_PROBLEMAS=[
  {nome:'Mate do corredor (rei em g8)',fen:'6k1/5ppp/8/8/8/8/8/R5K1',s:['a1a8']},
  {nome:'Mate da dama na oitava',fen:'6k1/5ppp/8/8/8/8/5PPP/3Q2K1',s:['d1d8']},
  {nome:'Torre na coluna h',fen:'k7/pp6/8/8/8/8/8/1K5R',s:['h1h8']},
- {nome:'Dama e rei',fen:'7k/8/6K1/8/8/8/8/6Q1',s:['g1g7','g1b8']}
+ {nome:'Dama e rei',fen:'7k/8/6K1/8/8/8/8/6Q1',s:['g1g7']}
 ];
 /* FEN (só a parte das peças) → 64 casas, de a8 a h1; '.' = vazia */
 function fenCasas(fen){let o='';for(const ch of String(fen).split(' ')[0])o+=ch==='/'?'':/\d/.test(ch)?'.'.repeat(+ch):ch;return o.length===64&&/^[.KQRBNPkqrbnp]+$/.test(o)?o:null}

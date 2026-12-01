@@ -11,8 +11,8 @@ function abrirZona(z,origem){
  if(z.t==='jogo')return abrirJogo(z);
  if(z.t==='media')return abrirMedia(z,origem);
  if(z.t==='galeria'){if(!(z.fotos||[]).length)return;registar(z.id,origem);return abrirGaleria(z,0)}
- ZA=z;registar(z.id,origem);
- const lat=$('#lat');lat.innerHTML=`<div class="lat-pega" aria-hidden="true"></div><div class="lat-top"><span class="lat-sec">${esc(z.s||TIPOS_ZONA[z.t]||'')}</span><button class="btn ic" id="latx" aria-label="Fechar">✕</button></div><div class="lat-corpo" id="latc"></div>`;
+ ZA=z;registar(z.id,origem);pararVoz();
+ const lat=$('#lat');if(!lat.classList.contains('aberto')&&!lat.contains(document.activeElement))lat._antes=document.activeElement;lat.innerHTML=`<div class="lat-pega" aria-hidden="true"></div><div class="lat-top"><span class="lat-sec">${esc(z.s||TIPOS_ZONA[z.t]||'')}</span><button class="btn ic" id="latx" aria-label="Fechar">✕</button></div><div class="lat-corpo" id="latc"></div>`;
  $('#latx').onclick=fecharLateral;
  const largo=window.innerWidth>=900,eraFechado=!lat.classList.contains('aberto');
  lat.classList.add('aberto');lat.setAttribute('aria-hidden','false');document.body.classList.toggle('lat-lado',largo);document.body.classList.toggle('lat-baixo',!largo);
@@ -23,13 +23,19 @@ function abrirZona(z,origem){
  setTimeout(()=>{const f=$('#latx');if(f)f.focus({preventScroll:true})},50);
  arrastarFolha(lat);
 }
-function fecharLateral(){const lat=$('#lat');if(!lat||!lat.classList.contains('aberto'))return;lat.classList.remove('aberto');lat.setAttribute('aria-hidden','true');const lado=document.body.classList.contains('lat-lado');document.body.classList.remove('lat-lado','lat-baixo');$$('.zn.ativa').forEach(b=>b.classList.remove('ativa'));
- if(ED)history.replaceState(null,'','#n'+ED.n+'/p'+(visiveisAgora()[0]+1));const a=$$('audio',lat);a.forEach(x=>x.pause());lat.innerHTML='';ZA=null;if(lado)setTimeout(montarLivro,10)}
+function fecharLateral(){const lat=$('#lat');if(!lat||!lat.classList.contains('aberto'))return;const foco=lat.contains(document.activeElement),zid=ZA&&ZA.id,antes=lat._antes;pararVoz();lat.classList.remove('aberto');lat.setAttribute('aria-hidden','true');const lado=document.body.classList.contains('lat-lado');document.body.classList.remove('lat-lado','lat-baixo');$$('.zn.ativa').forEach(b=>b.classList.remove('ativa'));
+ if(ED)history.replaceState(null,'','#n'+ED.n+'/p'+(visiveisAgora()[0]+1));const a=$$('audio',lat);a.forEach(x=>x.pause());lat.innerHTML='';ZA=null;
+ /* devolve o foco ao botão que abriu o painel (no computador o livro é refeito, por isso procura-se o botão novo) */
+ const volta=()=>{if(!foco)return;const b=antes&&antes.isConnected?antes:zid&&$(`#livro [data-z="${CSS.escape(zid)}"]:not([tabindex="-1"])`);if(b&&b.focus)b.focus({preventScroll:true})};
+ if(lado)setTimeout(()=>{montarLivro();setTimeout(volta,60)},10);else volta()}
 /* folha de baixo no telemóvel: puxar para baixo fecha */
-function arrastarFolha(lat){const p=lat.querySelector('.lat-pega,.lat-top');if(!p||window.innerWidth>=900)return;let y0=null,dy=0;
- p.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;dy=0;lat.style.transition='none'},{passive:true});
+function arrastarFolha(lat){let y0=null,dy=0;lat.querySelectorAll('.lat-pega,.lat-top').forEach(p=>{
+ p.addEventListener('touchstart',e=>{if(window.innerWidth>=900)return;y0=e.touches[0].clientY;dy=0;lat.style.transition='none'},{passive:true});
  p.addEventListener('touchmove',e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);lat.style.transform=`translateY(${dy}px)`},{passive:true});
- p.addEventListener('touchend',()=>{lat.style.transition='';lat.style.transform='';if(dy>90)fecharLateral();y0=null},{passive:true})}
+ p.addEventListener('touchend',()=>{if(y0==null)return;lat.style.transition='';lat.style.transform='';if(dy>90)fecharLateral();y0=null},{passive:true})})}
+/* tocar no fundo escurecido (telemóvel) fecha a folha; rodar o tablet/alargar a janela troca entre folha de baixo e painel lateral */
+document.addEventListener('click',ev=>{if(ev.target.id==='app'&&document.body.classList.contains('lat-baixo'))fecharLateral()});
+/* (ao redimensionar, lat-lado/lat-baixo são acertados em leitor.js) */
 
 function desenharLateral(){
  const z=ZA;if(!z)return;const c=$('#latc');const ex=ED.exemplo&&modo==='online';
@@ -44,7 +50,7 @@ function desenharLateral(){
  }else if(z.t==='sondagem'){
   h+=`<h2 class="lat-tit">🗳️ ${esc(z.q||'Sondagem')}</h2>`;
   if((z.o||[]).length){const s=(CONT[z.id]||{}).s||{},tot=Object.values(s).reduce((a,b)=>a+b,0),meu=(MEUS[z.id]||{}).s;
-   h+=`<div class="sond${meu!=null?' votou':''}">${z.o.map((o,i)=>{const n=s[i]||0,pc=tot?Math.round(n*100/tot):0;return `<button class="op${String(meu)===String(i)?' meu':''}" data-voto="${i}"><span class="bar" style="width:${meu!=null?pc:0}%"></span><span class="ot">${esc(o)}</span>${meu!=null?`<span class="pc">${pc}%</span>`:''}</button>`}).join('')}</div>
+   h+=`<div class="sond${meu!=null?' votou':''}">${z.o.map((o,i)=>{const n=s[i]||0,pc=tot?Math.round(n*100/tot):0;return `<button class="op${String(meu)===String(i)?' meu':''}" data-voto="${i}" aria-pressed="${String(meu)===String(i)}"><span class="bar" style="width:${meu!=null?pc:0}%"></span><span class="ot">${esc(o)}</span>${meu!=null?`<span class="pc">${pc}%</span>`:''}</button>`}).join('')}</div>
    <p class="nota">${meu!=null?`${tot} ${tot===1?'voto':'votos'} · podes mudar o teu voto até a sondagem fechar.`:'Um voto por aparelho.'}</p>`+graficoSondagem(z,s,tot)}
   if(z.aberta)h+=htmlComentarios(z,'pergunta','✍️ As vossas respostas','Escreve a tua resposta…');
   h+=`<div class="acoes"><button class="btn" id="bshare">↗ Partilhar esta pergunta</button></div>`;
@@ -52,7 +58,10 @@ function desenharLateral(){
   h+=`<h2 class="lat-tit">${esc(z.ti||(z.yt?'Vídeo':'Áudio'))}</h2>${htmlMedia(z)}<div class="acoes"><button class="btn" id="bshare">↗ Partilhar</button></div>`;
  }
  if(ex)h+=`<p class="nota">Esta é a edição de exemplo: as reações e os comentários não ficam guardados.</p>`;
+ const vals=[...c.querySelectorAll('.fcom textarea,.fcom input')].map(x=>x.value),ae=document.activeElement,foc=c.contains(ae)?(ae.dataset.voto!=null?`[data-voto="${ae.dataset.voto}"]`:ae.id?'#'+ae.id:null):null,st=c.scrollTop;
  c.innerHTML=h;
+ if(vals.length)c.querySelectorAll('.fcom textarea,.fcom input').forEach((x,i)=>{if(vals[i]!=null)x.value=vals[i]});
+ if(foc){const f=c.querySelector(foc);if(f)f.focus({preventScroll:true})}c.scrollTop=st;
  c.querySelectorAll('img[data-src]').forEach(async im=>{im.src=await urlMedia(im.dataset.src)});
  c.querySelectorAll('audio[data-src]').forEach(async a=>{a.src=await urlMedia(a.dataset.src)});
  ligarLateral(z,c);
@@ -76,13 +85,13 @@ function ligarLateral(z,c){
   if(b.dataset.gal!=null)return abrirGaleria(z,Number(b.dataset.gal));
   if(b.classList.contains('yt-play')){c.querySelectorAll('audio').forEach(a=>a.pause());return abrirMedia({ti:z.ti,yt:b.closest('.yt').dataset.yt,id:z.id,p:z.p,t:'media'},'app',true)}
   if(b.id==='bshare')return partilharZona(z);
-  if(b.id==='btexto'){const t=$('#texto');if(t.innerHTML){t.innerHTML='';b.textContent='📰 Ler o texto';return}b.textContent='Fechar o texto';
+  if(b.id==='btexto'){const t=$('#texto');if(t.innerHTML){pararVoz();t.innerHTML='';b.textContent='📰 Ler o texto';return}b.textContent='Fechar o texto';
    t.innerHTML=`<div class="texto-art">${String(z.tx).split(/\n{2,}/).map(p=>`<p>${esc(p)}</p>`).join('')}</div><button class="btn sm" id="bouvir">🔊 Ouvir o texto</button>`;
    $('#bouvir').onclick=()=>ouvir(z.ti+'. '+z.tx,$('#bouvir'));return}
  };
  c.querySelectorAll('.fcom').forEach(f=>f.onsubmit=async ev=>{ev.preventDefault();const m=f.querySelector('.msg'),bt=f.querySelector('button');
   const texto=f.querySelector('textarea').value.trim(),nome=f.querySelector('#cn').value.trim(),turma=f.querySelector('#cturma').value.trim();
-  if(texto.length<3){m.textContent='Escreve um pouco mais.';return}if(!nome){m.textContent='Escreve o teu nome.';return}
+  if(texto.length<3){m.className='msg err';m.textContent='Escreve um pouco mais.';return}if(!nome){m.className='msg err';m.textContent='Escreve o teu nome.';return}
   if(ED.exemplo&&modo==='online'){m.className='msg ok';m.textContent='Na edição de exemplo as mensagens não ficam guardadas.';return}
   bt.disabled=true;try{await db.comentar({ed:ED.n,art:z.id,tipo:f.dataset.tipo,nome,turma,texto});LS.set('p2-eu',{nome,turma});f.querySelector('textarea').value='';m.className='msg ok';m.textContent='Obrigado! A tua mensagem aparece depois de ser aprovada.'}
   catch(e){console.warn(e);m.className='msg err';m.textContent='Não foi possível enviar. Tenta outra vez.'}bt.disabled=false});
@@ -93,7 +102,7 @@ async function emojiToque(z,b){
  const k=b.dataset.emo,ch='e:'+k,meu=(MEUS[z.id]||{})[ch],e=EMOJIS.find(x=>x[0]===k)[1];
  const m=MEUS[z.id]=MEUS[z.id]||{},c=CONT[z.id]=CONT[z.id]||{},cc=c[ch]=c[ch]||{};
  if(meu){delete m[ch];cc['1']=Math.max(0,(cc['1']||1)-1)}else{m[ch]='1';cc['1']=(cc['1']||0)+1;explosao(b,e);voarParaZona(b,z,e);if(navigator.vibrate)navigator.vibrate(12)}
- b.classList.toggle('meu',!meu);b.setAttribute('aria-pressed',String(!meu));b.querySelector('.n').textContent=cc['1']||'';atualizarPilulas();
+ b.classList.toggle('meu',!meu);b.setAttribute('aria-pressed',String(!meu));b.setAttribute('aria-label',EMOJIS.find(x=>x[0]===k)[2]+(cc['1']?', '+cc['1']:''));b.querySelector('.n').textContent=cc['1']||'';atualizarPilulas();
  if(ED.exemplo&&modo==='online')return;
  try{await db.votar(ED.n,z.id,ch,meu?null:'1')}catch(err){console.warn(err);aviso('Não foi possível guardar a reação.','err')}
 }
@@ -116,8 +125,9 @@ async function votarSondagem(z,i){
 /* ---------- galeria ---------- */
 function abrirGaleria(z,i){
  const fotos=z.fotos;let k=i;
- const m=abrirModal(`<div class="lb"><button class="btn ic lb-x" data-fechar aria-label="Fechar">✕</button><button class="lb-n ant" aria-label="Foto anterior">‹</button><figure><img alt=""><figcaption></figcaption></figure><button class="lb-n seg" aria-label="Foto seguinte">›</button><span class="lb-c"></span></div>`,'escuro');
+ const v=fotos.length>1,m=abrirModal(`<div class="lb"><button class="btn ic lb-x" data-fechar aria-label="Fechar">✕</button>${v?'<button class="lb-n ant" aria-label="Foto anterior">‹</button>':''}<figure><img alt=""><figcaption></figcaption></figure>${v?'<button class="lb-n seg" aria-label="Foto seguinte">›</button>':''}<span class="lb-c"></span></div>`,'escuro');
  const mostrar=async()=>{const f=fotos[k];const im=m.querySelector('img');im.src=await urlMedia(f.u);im.alt=f.l||('Foto '+(k+1));m.querySelector('figcaption').textContent=f.l||'';m.querySelector('.lb-c').textContent=(k+1)+' / '+fotos.length};
+ if(!v)return mostrar();
  m.querySelector('.ant').onclick=()=>{k=(k-1+fotos.length)%fotos.length;mostrar()};m.querySelector('.seg').onclick=()=>{k=(k+1)%fotos.length;mostrar()};
  const tk=ev=>{if(ev.key==='ArrowLeft')m.querySelector('.ant').click();if(ev.key==='ArrowRight')m.querySelector('.seg').click()};document.addEventListener('keydown',tk);m._fechar=()=>document.removeEventListener('keydown',tk);
  let x0=null;m.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});m.addEventListener('touchend',e=>{if(x0==null)return;const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>50)(d<0?m.querySelector('.seg'):m.querySelector('.ant')).click();x0=null},{passive:true});
@@ -125,6 +135,7 @@ function abrirGaleria(z,i){
 }
 
 /* ---------- ouvir (síntese de voz) ---------- */
+function pararVoz(){if('speechSynthesis' in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel()}
 function ouvir(t,b){if(!('speechSynthesis' in window)){aviso('Este browser não consegue ler em voz alta.');return}if(speechSynthesis.speaking){speechSynthesis.cancel();b.textContent='🔊 Ouvir o texto';return}
  const u=new SpeechSynthesisUtterance(t);u.lang='pt-PT';const v=speechSynthesis.getVoices().find(x=>/pt[-_]PT/i.test(x.lang));if(v)u.voice=v;u.onend=()=>{b.textContent='🔊 Ouvir o texto'};speechSynthesis.speak(u);b.textContent='⏹ Parar'}
 
@@ -141,7 +152,7 @@ function graficoSondagem(z,s,tot){
 }
 async function imagemZona(z){
  /* recorte da zona com a faixa do jornal, para as redes sociais */
- const pg=await DOC.getPage(z.p),vp0=pg.getViewport({scale:1}),[x,y,w,h]=z.r,s=Math.min(3,1400/(w*vp0.width));
+ const pg=await DOC.getPage(z.p),vp0=pg.getViewport({scale:1}),[x,y,w,h]=z.icone?(z.area||[0,0,1,1]):z.r,s=Math.min(3,1400/(w*vp0.width));
  const vp=pg.getViewport({scale:s}),full=document.createElement('canvas');full.width=Math.round(vp.width);full.height=Math.round(vp.height);const fx=full.getContext('2d');fx.fillStyle='#fff';fx.fillRect(0,0,full.width,full.height);await pg.render({canvasContext:fx,viewport:vp}).promise;
  const cw=Math.round(w*full.width),chh=Math.round(h*full.height),pad=Math.round(cw*.04),top=Math.round(cw*.11),out=document.createElement('canvas');out.width=cw+pad*2;out.height=chh+pad*2+top;
  const o=out.getContext('2d');o.fillStyle='#f4f1ea';o.fillRect(0,0,out.width,out.height);o.fillStyle='#16181d';o.fillRect(0,0,out.width,top);
@@ -188,6 +199,8 @@ async function abrirJogo(z){
  const g=z.g||{};const area=g.area||[0,0,1,1];
  const ov=document.createElement('div');ov.className='jov';ov.style.cssText=`left:${pct(area[0])};top:${pct(area[1])};width:${pct(area[2])};height:${pct(area[3])}`;jf.appendChild(ov);
  if(z.j==='sopa')sopa(z,ov,m.querySelector('#jb'));else if(z.j==='cruzadas')cruzadas(z,ov,m.querySelector('#jb'));else if(z.j==='xadrez')xadrez(z,ov,m.querySelector('#jb'));else if(z.j==='termo')termo(z,ov,m.querySelector('#jb'));else sudoku(z,ov,m.querySelector('#jb'));
+ /* com os controlos já postos, a folha cabe no espaço que sobra (senão tapa o título e os botões) */
+ const mh=caixa.clientHeight-16;if(H>mh){H=Math.max(120,mh);W=H/ar;jf.style.width=W+'px';jf.style.height=H+'px'}
 }
 function jogoResolvido(z){
  if(!(MEUS[z.id]||{}).j){(MEUS[z.id]=MEUS[z.id]||{}).j='1';atualizarPilulas();if(!(ED.exemplo&&modo==='online'))db.votar(ED.n,z.id,'j','1').catch(e=>console.warn(e))}
@@ -213,7 +226,7 @@ function sudoku(z,ov,jb){
   if(b.id==='srep'){st=giv.split('').map(Number);LS.set(chave,st);pinta();msg.textContent='Recomeçado.'}};
  const tk=ev=>{if(!ov.isConnected){document.removeEventListener('keydown',tk);return}if(/^[1-9]$/.test(ev.key))por(+ev.key);else if(ev.key==='Backspace'||ev.key==='Delete'||ev.key==='0')por(0);
   else if(ev.key.startsWith('Arrow')&&sel>=0){const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-9,ArrowDown:9}[ev.key];sel=(sel+d+81)%81;pinta();ev.preventDefault()}};
- document.addEventListener('keydown',tk);pinta();
+ document.addEventListener('keydown',tk);pinta();if(sol&&st.join('')===sol){msg.className='msg ok';msg.textContent='✅ Já resolveste este sudoku.'}
 }
 
 /* --- Sopa de letras --- */
@@ -229,7 +242,7 @@ function sopa(z,ov,jb){
   return `<svg class="risco" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${cor}" stroke-width="${Math.min(cw,rh)*.78}" stroke-linecap="round" opacity=".55" vector-effect="none"/></svg>`};
  const lista=()=>{jb.innerHTML=`<div class="palavras">${pal.map(w=>`<span class="${achadas.some(a=>a.w===w)?'feita':''}">${w}</span>`).join('')}</div><p class="msg" role="status">${achadas.length}/${pal.length} palavras · arrasta o dedo sobre as letras impressas.</p><div class="acoes"><button class="btn sm" id="sorep">Recomeçar</button></div>`;
   jb.querySelector('#sorep').onclick=()=>{achadas=[];LS.set(chave,achadas);desenhaRiscos();lista()}};
- desenhaRiscos();lista();
+ desenhaRiscos();lista();if(pal.length&&achadas.length===pal.length){const ms=jb.querySelector('.msg');ms.className='msg ok';ms.textContent='✅ Já encontraste todas as palavras.'}
  let ini=null,atual=null;const temp=document.createElement('div');temp.className='riscos temp';ov.appendChild(temp);
  const celDe=ev=>{const r=ov.getBoundingClientRect(),c=Math.floor((ev.clientX-r.left)/r.width*C),rr=Math.floor((ev.clientY-r.top)/r.height*R);if(c<0||rr<0||c>=C||rr>=R)return null;return rr*C+c};
  const linha=(a,b)=>{const r1=Math.floor(a/C),c1=a%C,r2=Math.floor(b/C),c2=b%C,dr=Math.sign(r2-r1),dc=Math.sign(c2-c1),n=Math.max(Math.abs(r2-r1),Math.abs(c2-c1));if(!(r1===r2||c1===c2||Math.abs(r2-r1)===Math.abs(c2-c1)))return null;const out=[];for(let k=0;k<=n;k++)out.push((r1+dr*k)*C+c1+dc*k);return out};
@@ -253,14 +266,14 @@ function cruzadas(z,ov,jb){
  const pinta=()=>{const e=sel!=null?(palavra(sel,dir)||palavra(sel,1-dir)):null;if(e)dir=e.h;const cs=e?casas(e):[];
   ov.querySelectorAll('.cc[data-i]').forEach(b=>{const i=+b.dataset.i;b.querySelector('span').textContent=st[i]||'';b.classList.toggle('sel',i===sel);b.classList.toggle('pal',cs.includes(i))});
   $('#pista').textContent=e?`${e.n} ${e.h?'Horizontal':'Vertical'}: ${e.p||'(sem pista)'}`:'Toca numa casa para começar.'};
- const fim=()=>{let ok=true;for(let i=0;i<R*C;i++){const ch=L[Math.floor(i/C)][i%C];if(ch!=='#'&&st[i]!==ch){ok=false;break}}if(ok){msg.className='msg ok';msg.textContent='🎉 Parabéns! Completaste as palavras cruzadas!';jogoResolvido(z)}};
+ const fim=ja=>{let ok=true;for(let i=0;i<R*C;i++){const ch=L[Math.floor(i/C)][i%C];if(ch!=='#'&&st[i]!==ch){ok=false;break}}if(ok){msg.className='msg ok';msg.textContent=ja?'✅ Já completaste estas palavras cruzadas.':'🎉 Parabéns! Completaste as palavras cruzadas!';if(!ja)jogoResolvido(z)}};
  const escrever=ch=>{if(sel==null)return;st[sel]=ch;LS.set(chave,st);const e=palavra(sel,dir);if(e&&ch){const cs=casas(e),k=cs.indexOf(sel);if(k<cs.length-1)sel=cs[k+1]}pinta();fim()};
  ov.onclick=ev=>{const b=ev.target.closest('.cc[data-i]');if(!b)return;const i=+b.dataset.i;if(i===sel&&palavra(i,1-dir))dir=1-dir;else{sel=i;if(!palavra(i,dir))dir=1-dir}pinta();inp.focus({preventScroll:true})};
  inp.oninput=()=>{const v=palavraJogo(inp.value).slice(-1);inp.value='';if(v)escrever(v)};
  inp.onkeydown=ev=>{if(ev.key==='Backspace'){ev.preventDefault();if(sel==null)return;if(st[sel]){st[sel]='';}else{const e=palavra(sel,dir);if(e){const cs=casas(e),k=cs.indexOf(sel);if(k>0)sel=cs[k-1];st[sel]=''}}LS.set(chave,st);pinta()}};
  jb.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.id==='cver'){let e=0;ov.querySelectorAll('.cc[data-i]').forEach(x=>{const i=+x.dataset.i,er=st[i]&&st[i]!==L[Math.floor(i/C)][i%C];x.classList.toggle('errada',!!er);if(er)e++});msg.className='msg';msg.textContent=e?`Há ${e} ${e===1?'letra errada':'letras erradas'}.`:'Até agora está tudo certo!'}
   if(b.id==='crep'){st={};LS.set(chave,st);pinta()}};
- pinta();
+ pinta();fim(1);
 }
 
 /* --- Xadrez: mate num lance, jogado sobre o tabuleiro impresso --- */
@@ -314,7 +327,7 @@ async function abrirMedia(z,origem,soVideo){
   ${!soVideo&&ED?`<div class="acoes mm-acoes"><button class="btn sm" id="mmshare">↗ Partilhar</button>${id?`<a class="btn sm" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${id}">Abrir no YouTube</a>`:''}</div>`:''}</div>`,id?'video-m':'audio-m');
  if(temAudio){const a=m.querySelector('audio');a.src=await urlMedia(z.audio);a.play().catch(()=>{})}
  const sh=m.querySelector('#mmshare');if(sh)sh.onclick=()=>partilharZona(z);
- m._fechar=()=>{m.querySelectorAll('audio').forEach(a=>a.pause());const f=m.querySelector('iframe');if(f)f.src='about:blank'};
+ m._fechar=()=>{m.querySelectorAll('audio').forEach(a=>a.pause());const f=m.querySelector('iframe');if(f)f.src='about:blank';if(ED&&!soVideo)history.replaceState(null,'','#n'+ED.n+'/p'+(ZA?ZA.p+'/'+ZA.id:visiveisAgora()[0]+1))};
  if(ED&&!soVideo)history.replaceState(null,'','#n'+ED.n+'/p'+z.p+'/'+z.id);
 }
 

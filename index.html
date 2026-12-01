@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&family=UnifrakturMaguntia&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2.12.2">
+<link rel="stylesheet" href="app.css?v=2.13.0">
 </head>
 <body>
 <a class="saltar" href="#palco">Saltar para o jornal</a>
@@ -40,10 +40,10 @@
   <button id="zmenos" class="tb" aria-label="Reduzir"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg></button>
   <button id="bfs" class="tb" aria-label="Ecrã inteiro"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
   <button id="bpart" class="tb" aria-label="Partilhar a edição"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 11l7.6-3.8M8.2 13l7.6 3.8"/></svg></button>
-  <button id="bmais" class="tb" aria-label="Mais opções" aria-haspopup="menu"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+  <button id="bmais" class="tb" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false" aria-controls="menumais"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
   <div id="menumais" class="menu" role="menu" hidden></div>
  </nav>
- <div id="grelha" hidden></div>
+ <div id="grelha" role="dialog" aria-label="Todas as páginas" hidden></div>
 </div>
 <aside id="lat" aria-hidden="true" aria-label="Participar no artigo"></aside>
 <div id="arquivo" hidden></div>
@@ -52,13 +52,13 @@
 
 <script>/* ligações da versão antiga (códigos QR impressos, Redação…) seguem para a v1 */
 (function(){var h=location.hash;if(/^#(e\d+|caca-|redacao|tv$|familias|concurso|cartas|privacidade)/.test(h))location.replace('v1/'+location.search+h)})();</script>
-<script src="lib/page-flip.browser.js?v=2.12.2"></script>
-<script src="js/comum.js?v=2.12.2"></script>
-<script src="js/leitor.js?v=2.12.2"></script>
-<script src="js/interacoes.js?v=2.12.2"></script>
+<script src="lib/page-flip.browser.js?v=2.13.0"></script>
+<script src="js/comum.js?v=2.13.0"></script>
+<script src="js/leitor.js?v=2.13.0"></script>
+<script src="js/interacoes.js?v=2.13.0"></script>
 <script>
 /* painel do professor: carregado só quando é preciso */
-async function abrirPainel(){$('#app').hidden=true;$('#arquivo').hidden=true;$('#pagina-info').hidden=true;fecharLateral();await loadScript('js/jogos-gerar.js?v=2.12.2');await loadScript('js/painel.js?v=2.12.2');await loadScript('js/fotos-word.js?v=2.12.2');painelProf()}
+async function abrirPainel(){$('#app').hidden=true;$('#arquivo').hidden=true;$('#pagina-info').hidden=true;fecharLateral();await loadScript('js/jogos-gerar.js?v=2.13.0');await loadScript('js/painel.js?v=2.13.0');await loadScript('js/fotos-word.js?v=2.13.0');painelProf()}
 function fecharPainelProf(){const p=$('#painelprof');if(!p.hidden){p.hidden=true;p.innerHTML='';document.body.classList.remove('no-painel');$('#app').hidden=false;if(ED)setTimeout(montarLivro,30)}}
 ligarBarra();iniciar();
 </script>
