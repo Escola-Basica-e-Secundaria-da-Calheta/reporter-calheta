@@ -275,7 +275,7 @@ let EZ=null; // {e, doc, pag, sel, sujo, P:{}}
 async function editorZonas(e){
  if(!e)return;
  const p=PP();p.innerHTML=`<div class="ez"><header class="ez-top"><button class="btn sm" id="ezv">← Edições</button><b>N.º ${e.n}</b><input class="campo ez-tit" id="ezt" value="${esc(e.titulo||'')}" aria-label="Período" placeholder="Período">
-  <span class="ez-nav"><button class="btn sm ic" id="ezant" aria-label="Página anterior">‹</button><span id="ezpag">–</span><button class="btn sm ic" id="ezseg" aria-label="Página seguinte">›</button></span>
+  <span class="ez-nav"><button class="btn sm ic" id="ezant" aria-label="Página anterior" title="Página anterior (seta para cima)">▲</button><span id="ezpag">–</span><button class="btn sm ic" id="ezseg" aria-label="Página seguinte" title="Página seguinte (seta para baixo)">▼</button></span>
   <button class="btn sm" id="ezdes" aria-pressed="false">＋ Desenhar zona</button><button class="btn sm" id="ezdet">🔍 Detetar imagens</button><button class="btn sm" id="ezjog">🧩 Detetar jogos nesta página</button>
   <span class="ez-d"><a class="btn sm" href="#n${e.n}" target="_blank">Ver no jornal ↗</a><button class="btn sm pri" id="ezg">Guardar</button></span></header>
   <div class="ez-meio"><nav class="ez-mini" id="ezmini" aria-label="Páginas"></nav><div class="ez-palco" id="ezpalco"><div class="carrega"><span class="roda"></span>A abrir o PDF…</div></div><aside class="ez-lado" id="ezlado"></aside></div></div>`;
@@ -293,6 +293,11 @@ async function editorZonas(e){
 $('#ezg').onclick=guardarEZ;
  $('#ezjog').onclick=detetarJogosPagina;$('#ezdet').onclick=()=>detetarPagina(false);
  window.onbeforeunload=()=>EZ&&EZ.sujo?'':undefined;
+ /* teclado: seta para baixo = página seguinte, seta para cima = página anterior (fora dos campos de texto) */
+ if(window._ezTeclas)document.removeEventListener('keydown',window._ezTeclas);
+ window._ezTeclas=ev=>{if(!EZ||!$('#ezpg')&&!$('#ezpalco'))return;const t=ev.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(document.querySelector('.modal,.md-fundo'))return;
+  if(ev.key==='ArrowDown'||ev.key==='PageDown'){ev.preventDefault();irPag(EZ.pag+1)}else if(ev.key==='ArrowUp'||ev.key==='PageUp'){ev.preventDefault();irPag(EZ.pag-1)}};
+ document.addEventListener('keydown',window._ezTeclas);
  miniaturas();irPag(1);if(EZ.sujoInicial){sujo();aviso('Acertei a grelha dos jogos ligados à mão: confirma e carrega em Guardar.')}
 }
 function sujo(){EZ.sujo=true;const g=$('#ezg');if(g){g.textContent='Guardar •';g.classList.add('ama')}}
@@ -317,12 +322,13 @@ async function irPag(n){
  EZ.bgUrl=c.toDataURL('image/jpeg',.85);
  desenharZonasEd();ladoEd();ligarRato();
 }
-const ICONE={artigo:'📰',imagem:'🔍',sondagem:'🗳️',jogo:'🧩',animacao:'✨',media:'🎧'};
+const ICONE={artigo:'📰',imagem:'🔍',sondagem:'🗳️',jogo:'🧩',animacao:'✨',media:'🎧',galeria:'📷'};
+const ICONICOS=['artigo','galeria'];/* tipos que são só um ícone arrastável */
 function desenharZonasEd(){
  const pg=$('#ezpg');if(!pg)return;pg.querySelectorAll('.ezz,.eztb').forEach(x=>x.remove());
  const fsz=Math.max(10,Math.min(16,pg.clientWidth*.024));
  EZ.e.zonas.filter(z=>z.p===EZ.pag).forEach(z=>{
-  if(z.icone){const d=document.createElement('div');d.className='ezz ezic'+(EZ.sel===z?' sel':'');d.dataset.id=z.id;d.style.cssText=`left:${pct(z.r[0])};top:${pct(z.r[1])};font-size:${fsz}px`;d.title=z.ti||'Artigo';d.innerHTML='💬 Participa';pg.appendChild(d);
+  if(z.icone){const d=document.createElement('div');d.className='ezz ezic t-'+z.t+(EZ.sel===z?' sel':'');d.dataset.id=z.id;d.style.cssText=`left:${pct(z.r[0])};top:${pct(z.r[1])};font-size:${fsz}px`;d.title=z.ti||TIPOS_ZONA[z.t];d.innerHTML=z.t==='galeria'?`📷 Galeria de fotos${(z.fotos||[]).length?' · '+z.fotos.length:''}`:'💬 Participa';pg.appendChild(d);
    /* o tamanho guardado é o do ícone, para não sair da página ao arrastar */
    const w=d.offsetWidth/pg.clientWidth,h=d.offsetHeight/pg.clientHeight;if(w&&h&&(Math.abs(z.r[2]-w)>.002||Math.abs(z.r[3]-h)>.002))z.r=[Math.min(z.r[0],1-w),Math.min(z.r[1],1-h),w,h].map(v=>Math.round(v*10000)/10000);
    if(z.tb&&z.anim){const t=document.createElement('div');t.className='eztb an';t.style.cssText=`left:${pct(z.tb[0])};top:${pct(z.tb[1])};width:${pct(z.tb[2])};height:${pct(z.tb[3])}`;t.title='Caixa do título';pg.appendChild(t)}
@@ -353,7 +359,7 @@ function ligarRato(){
   if(op.tipo==='novo'&&EZ.desenhar&&(!op.r||(op.r[2]<.015&&op.r[3]<.01))){op.el.remove();const r=[Math.max(0,op.x0-.02),Math.max(0,op.y0-.012),.04,.024].map(v=>Math.round(v*10000)/10000);const z={id:novoId('artigo'),p:EZ.pag,r,t:'artigo',ti:'',icone:true};EZ.e.zonas.push(z);EZ.sel=z;EZ.nova=z;EZ.desenhar=false;$('#ezdes').setAttribute('aria-pressed','false');$('#ezdes').classList.remove('ama');$('#ezpalco').classList.remove('desenhar');sujo();contarMini();desenharZonasEd();ladoEd();op=null;return}
   if(op.tipo==='novo'){op.el.remove();if(op.r&&op.r[2]>.015&&op.r[3]>.01){const r=op.r.map(v=>Math.round(v*10000)/10000);
     if(EZ.modoTb&&EZ.sel){EZ.sel.tb=r;EZ.modoTb=false;$('#ezpalco').classList.remove('desenhar');sujo()}
-    else{const ti='Zona '+(EZ.e.zonas.length+1);const z={id:novoId('zona'),p:EZ.pag,r,t:'artigo',ti:''};EZ.e.zonas.push(z);EZ.nova=z;preencherDoPDF(z).then(()=>{if(EZ&&z.t==='artigo'&&!z.icone){paraIcone(z);desenharZonasEd();if(EZ.sel===z)ladoEd()}});EZ.sel=z;EZ.desenhar=false;$('#ezdes').setAttribute('aria-pressed','false');$('#ezdes').classList.remove('ama');$('#ezpalco').classList.remove('desenhar');sujo();contarMini()}}
+    else{const ti='Zona '+(EZ.e.zonas.length+1);const z={id:novoId('zona'),p:EZ.pag,r,t:'artigo',ti:''};EZ.e.zonas.push(z);EZ.nova=z;preencherDoPDF(z).then(()=>{if(EZ&&ICONICOS.includes(z.t)&&!z.icone){paraIcone(z);desenharZonasEd();if(EZ.sel===z)ladoEd()}});EZ.sel=z;EZ.desenhar=false;$('#ezdes').setAttribute('aria-pressed','false');$('#ezdes').classList.remove('ama');$('#ezpalco').classList.remove('desenhar');sujo();contarMini()}}
    desenharZonasEd();ladoEd()}
   else if(op.mexeu){if(op.z&&op.z.t!=='jogo')delete op.z.auto;sujo();desenharZonasEd()}
   op=null};
@@ -391,12 +397,16 @@ function ladoEd(){
   L.onclick=ev=>{if(ev.target.closest('#ezdett'))return detetarPagina(true);if(ev.target.closest('#ezicones')){let n=0;EZ.e.zonas.forEach(q=>{if(q.t==='artigo'&&!q.icone){paraIcone(q);n++}});aviso(n+(n===1?' artigo passou':' artigos passaram')+' a ícone. Arrasta cada um para onde não tape nada.');sujo();desenharZonasEd();ladoEd();return}
    if(ev.target.closest('#ezauto')){const n=EZ.e.zonas.length;EZ.e.zonas=EZ.e.zonas.filter(q=>!(q.p===EZ.pag&&q.auto&&q.t==='imagem'));aviso('Apaguei '+(n-EZ.e.zonas.length)+' imagens detetadas nesta página.');sujo();contarMini();desenharZonasEd();ladoEd();return}const a=ev.target.closest('[data-anim]');if(a)return animCanva(a.dataset.anim,a);const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
  const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
- const escolha=EZ.nova===z?`<div class="ezesc"><b>O que é esta zona?</b><div class="ezesc-b">${[['artigo','📰','Artigo'],['imagem','🔍','Imagem (ampliar)'],['animacao','✨','Só animação'],['sondagem','🗳️','Sondagem'],['jogo','🧩','Jogo'],['media','🎧','Áudio / vídeo']].map(([t,i,n])=>`<button class="btn sm${z.t===t?' pri':''}" data-tipo="${t}">${i} ${n}</button>`).join('')}</div></div>`:'';
+ const escolha=EZ.nova===z?`<div class="ezesc"><b>O que é esta zona?</b><div class="ezesc-b">${[['artigo','📰','Artigo'],['imagem','🔍','Imagem (ampliar)'],['animacao','✨','Só animação'],['sondagem','🗳️','Sondagem'],['jogo','🧩','Jogo'],['media','🎧','Áudio / vídeo'],['galeria','📷','Galeria de fotos']].map(([t,i,n])=>`<button class="btn sm${z.t===t?' pri':''}" data-tipo="${t}">${i} ${n}</button>`).join('')}</div></div>`:'';
  let h=escolha+`<div class="ezl-top"><h3>${ICONE[z.t]} ${TIPOS_ZONA[z.t]}</h3><button class="btn sm ic" data-acao="fechar" aria-label="Fechar">✕</button></div>
  <label>Tipo de zona</label><select class="campo" data-k="t">${opt(Object.entries(TIPOS_ZONA),z.t)}</select>`;
  if(z.t==='imagem')h+=`<label>Legenda <small>(opcional, aparece por baixo da imagem ampliada)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}"><p class="nota">No jornal online, tocar nesta zona abre a imagem ampliada num modal. Ajusta a zona aos limites da imagem.</p>
   <fieldset><legend>Versão em alta qualidade</legend>${z.hq?`<img data-src="${esc(z.hq)}" alt="" style="width:100%;border-radius:8px;background:#eee"><div class="acoes"><button class="btn sm" data-acao="hq">Trocar</button><button class="btn sm perigo" data-acao="semhq">Tirar</button></div>`:`<p class="nota">Por defeito a imagem ampliada vem do PDF. Para mais qualidade, carrega aqui a foto original: é essa que aparece ao ampliar.</p><button class="btn sm" data-acao="hq">＋ Carregar a foto original</button>`}</fieldset>`;
  if(z.t==='artigo'||z.t==='media')h+=`<label>Título</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
+ if(z.t==='galeria')h+=`<label>Título <small>(opcional, aparece por cima das fotos)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}" placeholder="Ex.: Dia Europeu das Línguas">
+  <p class="nota">No jornal online aparece o botão <b>📷 Galeria de fotos</b> onde o puseres (arrasta-o na página). Tocar nele abre as fotos em grande, para passar uma a uma.</p>
+  <fieldset><legend>📷 Fotos da galeria</legend><div class="ezfotos">${(z.fotos||[]).map((f,i)=>`<div class="ezf"><img data-src="${esc(f.m||f.u)}" alt=""><input class="campo" data-leg="${i}" value="${esc(f.l||'')}" placeholder="Legenda"><button class="btn sm ic" data-tirarf="${i}" aria-label="Tirar a foto">✕</button></div>`).join('')}</div>
+  <div class="acoes"><button class="btn sm" data-acao="fotos">＋ Escolher fotos</button><button class="btn sm" data-acao="word">＋ Fotos de um Word</button></div><p class="nota">Até 30 fotos. São reduzidas e ficam sem a localização GPS. Só fotos com autorização de imagem.${(z.fotos||[]).length?'':' <b>Sem fotos, o botão não aparece no jornal.</b>'}</p></fieldset>`;
  if(z.t==='artigo'){
   h+=`<label>Secção</label><input class="campo" data-k="s" value="${esc(z.s||'')}" placeholder="Ex.: Acontece na escola"><label>Autores</label><input class="campo" data-k="au" value="${esc(z.au||'')}">
   <label class="chk"><input type="checkbox" data-k="icone" ${z.icone?'checked':''}> Só um ícone (o texto não fica tocável; o ícone abre os comentários, emojis e partilha)</label>
@@ -442,7 +452,7 @@ function ladoEd(){
   else if(k==='tw'||k==='td'||k==='tn'){z.g=z.g||{area:[0,0,1,1]};if(k==='tw'){z.g.w=palavraJogo(el.value);desenharZonasEd()}if(k==='td')z.g.dica=el.value;if(k==='tn'){z.g.n=Math.max(3,Math.min(8,+el.value||6));desenharZonasEd()}}
   sujo()};
  L.onchange=ev=>{const el=ev.target,k=el.dataset.k;if(!k)return;
-  if(k==='t'){z.t=el.value;if(z.t!=='artigo'&&z.icone){if(z.area)z.r=z.area;delete z.icone}if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
+  if(k==='t'){z.t=el.value;if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'&&!z.fotos)z.fotos=[];if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
   if(k==='anim'||k==='a'||k==='j'){z[k]=el.value||undefined;if(k==='j'){z.g={area:[0,0,1,1]};if(z[k]==='termo')z.g.n=6;}sujo();desenharZonasEd();ladoEd();if(k==='a')preverAnim(z);if(k==='anim'&&z.anim&&z.tb)preverAnim(z);return}
   if(k==='aberta'){z.aberta=el.checked;sujo()}
   if(k==='icone'){if(el.checked)paraIcone(z);else{if(z.area)z.r=z.area;delete z.icone}sujo();desenharZonasEd()}
@@ -450,7 +460,7 @@ function ladoEd(){
   if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);if(!z.imgApp)z.g.area=[0,0,1,1];z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
   if(k==='gd'||k==='gw'||k==='yt'||k==='tw')ladoEd()};
  L.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const a=b.dataset.acao;
-  if(b.dataset.tipo){z.t=b.dataset.tipo;if(z.t!=='artigo'&&z.icone&&z.area){z.r=z.area;delete z.icone}else if(z.t==='artigo'&&!z.icone)paraIcone(z);if(z.t==='imagem'){z.ti='';delete z.tx;delete z.tb}if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
+  if(b.dataset.tipo){z.t=b.dataset.tipo;if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'){if(!z.fotos)z.fotos=[];if(/^(artigo|zona)(-\d+)?$/.test(z.id))z.id=novoId('galeria');EZ.nova=null}if(z.t==='imagem'){z.ti='';delete z.tx;delete z.tb}if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
   if(b.dataset.tirarf!=null){z.fotos.splice(+b.dataset.tirarf,1);sujo();return ladoEd()}
   if(a==='fechar'){EZ.sel=null;desenharZonasEd();return ladoEd()}
   if(a==='apagar'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Tocar outra vez para apagar';return}EZ.e.zonas=EZ.e.zonas.filter(q=>q!==z);EZ.sel=null;sujo();contarMini();desenharZonasEd();return ladoEd()}

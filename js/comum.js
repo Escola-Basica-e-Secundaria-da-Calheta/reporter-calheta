@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.11.2';
+const VERSAO='2.12.0';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.12.0','01/12/2026',['Nova zona «📷 Galeria de fotos»: com «＋ Desenhar zona» escolhe Galeria de fotos, carrega as fotos (ou tira-as de um Word) e arrasta o botão para onde quiseres na página. No jornal online, tocar nele abre as fotos em grande, para passar uma a uma.','Editor de zonas: seta para baixo = página seguinte, seta para cima = página anterior (também PageDown/PageUp); os botões passaram a ▲ e ▼.']],
  ['2.11.2','01/12/2026',['Estatísticas: a tabela «Por zona» deixa de mostrar as imagens; ficam os artigos, sondagens, jogos e áudio/vídeo.']],
  ['2.11.1','01/12/2026',['Nova edição: um número ocupado só por um rascunho da versão antiga que nunca saiu (sem PDF, sem códigos QR, nunca posto no ar) pode ser usado; o rascunho antigo é substituído.']],
  ['2.11.0','01/12/2026',['Jogos e imagens já não se confundem: os jogos são procurados primeiro (também com «🔍 Detetar imagens»), e qualquer imagem que pareça um jogo (grelha, letras em grelha, tabuleiro de xadrez ou parecida com um jogo da app) fica de fora das imagens, mesmo que não esteja ligada a um jogo da app.','Xadrez: as peças passam a ter todas as mesmas proporções e ficam centradas na casa (imagem para o Canva e jogo online). Descarrega outra vez a imagem do tabuleiro para o Canva.','Sondagens: botão «⬇ Imagem do gráfico» no editor, um PNG transparente para pôr no Canva (resultados reais a partir de 10 votos; antes disso, barras cinzentas e «Vota no jornal online!»).','Emojis das reações centrados nos botões.']],
@@ -58,7 +59,7 @@ function aviso(t,tipo){let el=$('#aviso');if(!el){el=document.createElement('div
 const EMOJIS=[['adoro','❤️','Adoro'],['palmas','👏','Parabéns'],['riso','😂','Divertido'],['uau','😮','Uau'],['fogo','🔥','Incrível'],['top','👍','Gosto']];
 /* Animações predefinidas para títulos e outras zonas */
 const ANIMS=[['surgir','Surgir de baixo'],['maquina','Máquina de escrever (da esquerda)'],['zoom','Aproximar com salto'],['deslizar','Deslizar da esquerda'],['brilho','Brilho a passar (repete)'],['pulsar','Pulsar (repete)'],['balanco','Balançar'],['neon','Néon (repete)']];
-const TIPOS_ZONA={artigo:'Artigo',imagem:'Imagem (ampliar)',sondagem:'Sondagem / pergunta',jogo:'Jogo',animacao:'Animação',media:'Áudio / vídeo'};
+const TIPOS_ZONA={artigo:'Artigo',imagem:'Imagem (ampliar)',sondagem:'Sondagem / pergunta',jogo:'Jogo',animacao:'Animação',media:'Áudio / vídeo',galeria:'Galeria de fotos'};
 
 /* ======== Fotos, PDFs e áudios no modo demonstração (IndexedDB) ======== */
 const idb={h:null,mem:new Map(),
@@ -143,7 +144,7 @@ const AJUDA_SERVIDOR='A sessão não está a chegar ao servidor. Quase sempre é
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.11.2');
+  await loadScript('lib/supabase.js?v=2.12.0');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -158,7 +159,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.11.2');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.12.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}

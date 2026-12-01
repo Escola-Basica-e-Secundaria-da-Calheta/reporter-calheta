@@ -152,16 +152,18 @@ function preencherZonas(pag,i,noZoom){
    if(z.t==='animacao')return;
   }
   if(z.t==='imagem'){zl.insertAdjacentHTML('beforeend',`<button class="zi" data-z="${esc(z.id)}" style="left:${pct(x)};top:${pct(y)};width:${pct(w)};height:${pct(h)}" aria-label="Ampliar a imagem${z.ti?': '+esc(z.ti):''}"><span>🔍</span></button>`);return}
+  if(z.t==='galeria'&&!(z.fotos||[]).length)return;
   if(z.icone){zl.insertAdjacentHTML('beforeend',`<button class="zb icone t-${z.t}" data-z="${esc(z.id)}" style="left:${pct(x)};top:${pct(y)}" aria-label="${esc(rotuloZona(z))}">${pilula(z)}</button>`);return}
   zl.insertAdjacentHTML('beforeend',`<button class="zn t-${z.t}" data-z="${esc(z.id)}" style="left:${pct(x)};top:${pct(y)};width:${pct(w)};height:${pct(h)}" aria-label="${esc(rotuloZona(z))}"></button><button class="zb t-${z.t}" data-z="${esc(z.id)}" tabindex="-1" aria-hidden="true" style="right:${pct(Math.max(0,1-x-w))};top:${pct(Math.min(.97,y+h))}">${pilula(z)}</button>`);
  });
 }
-function rotuloZona(z){return ({artigo:'Abrir o artigo «'+(z.ti||'')+'»: comentar, reagir e partilhar',sondagem:'Votar: '+(z.q||'sondagem'),jogo:'Jogar online: '+(z.j==='sopa'?'sopa de letras':'sudoku'),media:(z.yt?'Ver o vídeo':'Ouvir')+(z.ti?': '+z.ti:'')})[z.t]||z.ti||'Abrir'}
+function rotuloZona(z){return ({artigo:'Abrir o artigo «'+(z.ti||'')+'»: comentar, reagir e partilhar',sondagem:'Votar: '+(z.q||'sondagem'),jogo:'Jogar online: '+(z.j==='sopa'?'sopa de letras':'sudoku'),media:(z.yt?'Ver o vídeo':'Ouvir')+(z.ti?': '+z.ti:''),galeria:'Ver a galeria de fotos'+(z.ti?': '+z.ti:'')})[z.t]||z.ti||'Abrir'}
 function pilula(z){
  const c=CONT[z.id]||{};
  if(z.t==='sondagem'){const tot=Object.values(c.s||{}).reduce((a,b)=>a+b,0);return `🗳️ ${MEUS[z.id]?.s!=null?'Votaste'+(tot?' · '+tot:''):'Vota aqui'}`}
  if(z.t==='jogo')return MEUS[z.id]?.j?'✅ Resolvido':`🧩 Joga aqui`;
  if(z.t==='media')return z.yt?'▶ Ver o vídeo':'🎧 Ouvir';
+ if(z.t==='galeria')return `📷 Galeria de fotos<small>${(z.fotos||[]).length}</small>`;
  const em=EMOJIS.map(([k,e])=>[e,(c['e:'+k]||{})['1']||0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,3);
  const nc=COMS.filter(k=>k.art===z.id&&k.tipo==='comentario').length;
  const partes=[];if(em.length)partes.push(em.map(([e,n])=>`${e}<small>${n}</small>`).join(''));

@@ -10,6 +10,7 @@ function fecharModal(m){if(!m)return;m.classList.remove('aberto');if(m._fechar)m
 function abrirZona(z,origem){
  if(z.t==='jogo')return abrirJogo(z);
  if(z.t==='media')return abrirMedia(z,origem);
+ if(z.t==='galeria'){if(!(z.fotos||[]).length)return;registar(z.id,origem);return abrirGaleria(z,0)}
  ZA=z;registar(z.id,origem);
  const lat=$('#lat');lat.innerHTML=`<div class="lat-pega" aria-hidden="true"></div><div class="lat-top"><span class="lat-sec">${esc(z.s||TIPOS_ZONA[z.t]||'')}</span><button class="btn ic" id="latx" aria-label="Fechar">✕</button></div><div class="lat-corpo" id="latc"></div>`;
  $('#latx').onclick=fecharLateral;
