@@ -76,12 +76,13 @@ async function novaEdicao(file){
  try{
   const buf=await file.arrayBuffer();m.textContent='A ler o PDF…';
   const an=await analisarPDF(buf.slice(0),(i,n)=>{m.textContent=`A ler o PDF: página ${i} de ${n}…`});
-  let usados=PEDS.map(e=>e.n);if(modo==='online'){try{usados=await db.numerosUsados()}catch(e){}}
+  let usados=PEDS.map(e=>e.n),velhos=[];if(modo==='online'){try{usados=await db.numerosUsados()}catch(e){}try{velhos=await db.rascunhosAntigos()}catch(e){}}
+  usados=usados.filter(n=>!velhos.includes(n));
   const sug=an.info.n&&!usados.includes(+an.info.n)?+an.info.n:Math.max(0,...usados)+1;
   const c={};an.zonas.forEach(z=>{const k=z.t==='jogo'?z.j:z.t;c[k]=(c[k]||0)+1});
   const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b>.${(()=>{const jj=an.zonas.filter(z=>z.t==='jogo'),ni=an.zonas.filter(z=>z.t==='imagem').length,pl=(n,a,b)=>n+' '+(n===1?a:b);
     return ` Encontrei <b>${pl(ni,'imagem','imagens')}</b> (sem o logótipo) e <b>${pl(jj.length,'jogo','jogos')}</b>${jj.length?' ('+jj.map(z=>esc(z.ti)+' na pág. '+z.p).join(', ')+(an.nj?`; ${an.nj} criados na app`:'')+')':''}. Confirma no editor. Os artigos marcas tu: com «＋ Desenhar zona» pões o ícone «💬 Participa» e arrastas para onde quiseres.`})()}</p>
-   <label for="nn">Número da edição</label><input class="campo" id="nn" type="number" min="1" value="${sug}" required><p class="nota">${usados.length?'Números já usados (incluindo a versão antiga): '+usados.sort((a,b)=>a-b).join(', '):''}</p>
+   <label for="nn">Número da edição</label><input class="campo" id="nn" type="number" min="1" value="${sug}" required><p class="nota">${usados.length?'Números já usados (incluindo a versão antiga): '+usados.sort((a,b)=>a-b).join(', ')+'. ':''}${velhos.length?'Rascunhos antigos que nunca saíram e podem ser substituídos: n.º '+velhos.join(', ')+'.':''}</p>
    <label for="nt">Período</label><input class="campo" id="nt" value="${esc(an.info.titulo||'')}" placeholder="1.º período ${anoLetivo()}" list="nts"><datalist id="nts">${[1,2,3].map(i=>`<option value="${i}.º período ${anoLetivo()}">`).join('')}</datalist>
    <div class="acoes"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn pri">Criar e marcar zonas</button></div><p class="msg" role="status"></p></form>`);
   md.querySelector('#nf').onsubmit=async ev=>{ev.preventDefault();const mm=md.querySelector('.msg'),bt=md.querySelector('.btn.pri');const n=+md.querySelector('#nn').value;
