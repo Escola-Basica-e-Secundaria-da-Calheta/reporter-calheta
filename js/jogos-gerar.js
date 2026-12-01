@@ -93,7 +93,7 @@ function fenCasas(fen){let o='';for(const ch of String(fen).split(' ')[0])o+=ch=
 const casaIdx=c=>{const f='abcdefgh'.indexOf(c[0]),r=+c[1];return f<0||!(r>=1&&r<=8)?-1:(8-r)*8+f};
 const idxCasa=i=>'abcdefgh'[i%8]+(8-Math.floor(i/8));
 function lanceValido(s){return /^[a-h][1-8][a-h][1-8]$/.test(s)}
-const PECAS={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+
 const XLAY=px=>{const m=px*.02,g=px*.06,bs=px-2*m-g;return {m,g,bs,x0:m+g,y0:m}};
 function proporcaoJogo(j){if(j.tipo==='sudoku'||j.tipo==='xadrez')return 1;if(j.tipo==='termo')return (j.g.n||6)/j.g.w.length;const L=j.g.l;return (L.length)/(L[0].length)}
 function desenharJogo(j,o){
@@ -124,8 +124,7 @@ function desenharJogo(j,o){
   x.lineWidth=Math.max(1,cs*.02);x.strokeStyle=cor;x.strokeRect(L.x0,L.y0,L.bs,L.bs);
   x.fillStyle='#1f4e79';x.font=`700 ${Math.round(cs*.24)}px ${fonte}`;x.textAlign='center';x.textBaseline='middle';
   for(let r=0;r<8;r++)x.fillText(8-r,L.m+L.g/2,L.y0+(r+.5)*cs);for(let k=0;k<8;k++)x.fillText('abcdefgh'[k],L.x0+(k+.5)*cs,L.y0+L.bs+L.g/2);
-  x.font=`${Math.round(cs*.8)}px "Apple Symbols","Segoe UI Symbol","DejaVu Sans","Noto Sans Symbols2",serif`;x.fillStyle='#111';
-  for(let i=0;i<64;i++){const p=B[i];if(p&&p!=='.')x.fillText(PECAS[p],L.x0+(i%8+.5)*cs,L.y0+(Math.floor(i/8)+.55)*cs)}
+  for(let i=0;i<64;i++){const p=B[i];if(p&&p!=='.')desenharPeca(x,p,L.x0+(i%8)*cs,L.y0+Math.floor(i/8)*cs,cs)}
   if(o.sol&&j.g.s[0]){const a=casaIdx(j.g.s[0].slice(0,2)),b=casaIdx(j.g.s[0].slice(2));x.strokeStyle='rgba(224,164,0,.9)';x.lineWidth=cs*.12;x.lineCap='round';x.beginPath();x.moveTo(L.x0+(a%8+.5)*cs,L.y0+(Math.floor(a/8)+.5)*cs);x.lineTo(L.x0+(b%8+.5)*cs,L.y0+(Math.floor(b/8)+.5)*cs);x.stroke()}
  }
  else if(j.tipo==='termo'){const C=j.g.w.length,R=j.g.n||6,s=gw/C,pad=s*.06;
@@ -165,5 +164,49 @@ async function encontrarJogosImg(doc,P,jogos){
  cand.sort((x,y)=>y.sc-x.sc);const usJ=new Set(),usB=new Set();let n=0;
  for(const k of cand){if(k.sc<.6||usJ.has(k.a.j.id)||usB.has(k.b))continue;usJ.add(k.a.j.id);usB.add(k.b);n++;
   const {p,b,a}=k;(p.jogosImg=p.jogosImg||[]).push({p:p.n,t:'jogo',j:a.j.tipo,ti:a.j.nome||({sudoku:'Sudoku',sopa:'Sopa de letras',cruzadas:'Palavras cruzadas',xadrez:'Xadrez: mate num lance',termo:'Termo'})[a.j.tipo],r:[b[0]/p.W,b[1]/p.H,(b[2]-b[0])/p.W,(b[3]-b[1])/p.H].map(v=>Math.round(v*10000)/10000),g:gDoJogo(a.j),jogo:a.j.id,auto:true})}
+ /* imagens parecidas com um jogo da app (mesmo sem ligação): não são fotografias */
+ cand.forEach(k=>{if(k.sc>=.45){const q=k.p.quaseJogo=k.p.quaseJogo||[];if(!q.includes(k.b))q.push(k.b)}});
  return n;
+}
+
+/* Imagens que parecem jogos, mesmo sem estarem ligadas a um jogo da app (para não serem tomadas por fotografias):
+   1) parecidas com jogos-modelo de cada tipo; 2) quase só preto e branco, com 4 ou mais linhas retas em cada sentido (grelha);
+   3) tabuleiro aos quadrados (8×8 a alternar). Marca-as em p.quaseJogo. */
+let ASSIN_MODELO=null;
+function assinaturasModelo(){
+ if(ASSIN_MODELO)return ASSIN_MODELO;const M=[];
+ try{M.push({tipo:'sudoku',g:gerarSudoku('medio')});M.push({tipo:'sudoku',g:gerarSudoku('facil')})}catch(e){}
+ try{XADREZ_PROBLEMAS.slice(0,3).forEach(p=>M.push({tipo:'xadrez',g:{f:fenGrelha(p.fen),s:p.s}}))}catch(e){}
+ try{M.push({tipo:'termo',g:{w:'PAPEL',n:6}});M.push({tipo:'termo',g:{w:'ESCOLA',n:6}})}catch(e){}
+ ASSIN_MODELO=M.map(j=>{try{return {ar:proporcaoJogo(j),v:amostrar(desenharJogo(j,{px:480,fundo:'#fff'}))}}catch(e){return null}}).filter(Boolean);return ASSIN_MODELO;
+}
+function fenGrelha(f){return f.split(' ')[0].split('/').map(r=>r.replace(/\d/g,n=>'.'.repeat(+n))).join('')}
+function temGrelha(cv){
+ const N=200,t=document.createElement('canvas');t.width=t.height=N;const x=t.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,N,N);x.drawImage(cv,0,0,N,N);
+ const d=x.getImageData(0,0,N,N).data,L=new Uint8Array(N*N);let bin=0,esc=0;
+ for(let i=0;i<N*N;i++){const l=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;L[i]=l<110?1:0;if(l<70||l>200)bin++;if(l<110)esc++}
+ /* tabuleiro: 8×8 casas a alternar claro/escuro (com ou sem margens das coordenadas) */
+ const xadrez=()=>{for(const mg of [0,.06,.1]){const a=Math.round(N*mg),b=N-a,cs=(b-a)/8;let ok=0;const med=[];
+   for(let r=0;r<8;r++)for(let k=0;k<8;k++){let s=0,n=0;for(let yy=Math.round(a+(r+.3)*cs);yy<a+(r+.7)*cs;yy++)for(let xx=Math.round(a+(k+.3)*cs);xx<a+(k+.7)*cs;xx++){const i=(yy*N+xx)*4;s+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;n++}med.push(n?s/n:255)}
+   const p=med.filter((v,i)=>((i>>3)+(i&7))%2===0),q=med.filter((v,i)=>((i>>3)+(i&7))%2===1),mp=p.reduce((a,b)=>a+b,0)/32,mq=q.reduce((a,b)=>a+b,0)/32;
+   p.forEach(v=>{if(Math.sign(v-(mp+mq)/2)===Math.sign(mp-mq))ok++});q.forEach(v=>{if(Math.sign(v-(mp+mq)/2)===Math.sign(mq-mp))ok++});
+   if(Math.abs(mp-mq)>18&&ok>=52)return true}return false};
+ if(xadrez())return true;
+ if(bin/(N*N)<.82||esc/(N*N)>.45)return false;                       /* fotografia: muitos tons intermédios */
+ /* faixas escuras finas: linhas da grelha (limiar fixo) ou filas de letras (limiar com folga, para as letras não partirem a fila) */
+ const perfil=f=>{const fr=[];for(let a=0;a<N;a++){let s=0;for(let b=0;b<N;b++)s+=f(a,b);fr.push(s/N)}return fr};
+ const linhas=(fr,cont)=>{const out=[];let k=0;while(k<N){if(fr[k]>=.08){let e=k;while(e+1<N&&fr[e+1]>=cont)e++;if(e-k<=N*.07)out.push((k+e)/2);k=e+1}else k++}return out};
+ const fH=perfil((a,b)=>L[a*N+b]),fV=perfil((a,b)=>L[b*N+a]);
+ const regular=v=>{if(v.length<4)return false;const g=v.slice(1).map((x,i)=>x-v[i]),m=g.reduce((a,b)=>a+b,0)/g.length,sd=Math.sqrt(g.reduce((a,b)=>a+(b-m)*(b-m),0)/g.length);return sd/m<.45};
+ return [.08,.025].some(cont=>regular(linhas(fH,cont))&&regular(linhas(fV,cont)));
+}
+async function marcarImagensJogo(doc,P){
+ const M=assinaturasModelo();
+ for(const p of P){if(!p.imgs||!p.imgs.length)continue;
+  const pg=await doc.getPage(p.n),vp0=pg.getViewport({scale:1}),s=1000/vp0.width,vp=pg.getViewport({scale:s}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:cx,viewport:vp}).promise;
+  for(const b of p.imgs){const w=Math.max(1,Math.round((b[2]-b[0])*s)),h=Math.max(1,Math.round((b[3]-b[1])*s));if(w<40||h<40)continue;
+   const cr=document.createElement('canvas');cr.width=w;cr.height=h;cr.getContext('2d').drawImage(c,b[0]*s,b[1]*s,w,h,0,0,w,h);
+   const ar=h/w,v=amostrar(cr),parece=M.some(a=>Math.abs(ar/a.ar-1)<.15&&parecenca(v,a.v)>=.5);
+   if(parece||temGrelha(cr)){const q=p.quaseJogo=p.quaseJogo||[];if(!q.includes(b))q.push(b)}}
+  pg.cleanup()}
 }

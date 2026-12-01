@@ -272,7 +272,7 @@ function xadrez(z,ov,jb){
  const msg=jb.querySelector('.msg');
  const marcar=()=>ov.querySelectorAll('.xc').forEach(b=>{const i=+b.dataset.i;b.classList.toggle('sel',i===sel);b.classList.toggle('alvo',sel>=0&&i!==sel&&(F[i]==='.'||F[i]===F[i].toLowerCase()))});
  const mover=(a,b,certo)=>{const pa=ov.querySelector(`[data-i="${a}"]`),pb=ov.querySelector(`[data-i="${b}"]`),r=ov.getBoundingClientRect(),ra=pa.getBoundingClientRect(),rb=pb.getBoundingClientRect();
-  const g=document.createElement('span');g.className='xvoa';g.textContent=P[F[a]];g.style.cssText=`left:${ra.left-r.left}px;top:${ra.top-r.top}px;width:${ra.width}px;height:${ra.height}px;font-size:${ra.width*.8}px`;ov.appendChild(g);
+  const g=document.createElement('span');g.className='xvoa';{const c=document.createElement('canvas'),d=Math.min(2,devicePixelRatio||1);c.width=c.height=Math.round(ra.width*d);desenharPeca(c.getContext('2d'),F[a],0,0,c.width);c.style.cssText='width:100%;height:100%;display:block';g.appendChild(c)}g.style.cssText=`left:${ra.left-r.left}px;top:${ra.top-r.top}px;width:${ra.width}px;height:${ra.height}px`;ov.appendChild(g);
   requestAnimationFrame(()=>{g.style.transform=`translate(${rb.left-ra.left}px,${rb.top-ra.top}px)`});
   if(certo){pa.style.background=((Math.floor(a/8)+a%8)%2)?'#9db2bf':'#eef1f3';pb.classList.add('mate');setTimeout(()=>{msg.className='msg ok';msg.textContent='♚ Xeque-mate! Muito bem!';jogoResolvido(z);feito=true},500)}
   else setTimeout(()=>{g.style.transform='';setTimeout(()=>g.remove(),350);msg.className='msg err';msg.textContent='Esse lance não dá mate. Repara nas casas para onde o rei preto pode fugir e tenta outra vez.'},700)};

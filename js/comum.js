@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.10.0';
+const VERSAO='2.11.0';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.11.0','01/12/2026',['Jogos e imagens já não se confundem: os jogos são procurados primeiro (também com «🔍 Detetar imagens»), e qualquer imagem que pareça um jogo (grelha, letras em grelha, tabuleiro de xadrez ou parecida com um jogo da app) fica de fora das imagens, mesmo que não esteja ligada a um jogo da app.','Xadrez: as peças passam a ter todas as mesmas proporções e ficam centradas na casa (imagem para o Canva e jogo online). Descarrega outra vez a imagem do tabuleiro para o Canva.','Sondagens: botão «⬇ Imagem do gráfico» no editor, um PNG transparente para pôr no Canva (resultados reais a partir de 10 votos; antes disso, barras cinzentas e «Vota no jornal online!»).','Emojis das reações centrados nos botões.']],
  ['2.10.0','01/12/2026',['Os títulos deixam de ser detetados sozinhos: os artigos marcas tu. As imagens continuam a ser detetadas (sem o logótipo).','Os artigos passam a ser o ícone «💬 Participa», que arrastas no editor para onde não tape nada: o leitor vê a página inteira, sem nada por cima do texto. Ao desenhar um artigo à volta do texto, o título e o texto vêm do PDF e o ícone aparece no canto; depois arrasta-o.','Botão «💬 Passar todos os artigos a ícone» para as edições que já tinham artigos marcados com a zona inteira.']],
  ['2.9.1','01/12/2026',['A edição de exemplo (jornal modelo) passa a ser o n.º 0, para não se confundir com o n.º 1 verdadeiro.']],
  ['2.9.0','01/12/2026',['Ao carregar o PDF, a app deteta sozinha os títulos (zona de artigo à volta do título, com o texto já preenchido) e as imagens (zona para ampliar, com a legenda se houver). O logótipo fica de fora: o do cabeçalho, o da capa e o que se repete nas páginas; também os fundos com texto por cima.','No editor de zonas: «🔍 Detetar títulos e imagens» nesta página, «em todas as páginas» e «Apagar as detetadas nesta página». Não repete o que já está marcado.','As fotos recortadas por molduras do Canva ficam com a zona do tamanho do que se vê.','Sondagens com gráfico de barras: com menos de 10 votos mostra um gráfico de exemplo (com valores ao acaso, marcado como exemplo); a partir de 10 votos mostra os resultados reais.']],
@@ -138,7 +139,7 @@ const AJUDA_SERVIDOR='A sessão não está a chegar ao servidor. Quase sempre é
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.10.0');
+  await loadScript('lib/supabase.js?v=2.11.0');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -153,12 +154,23 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.10.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.11.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}
 const MESES_RE='janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro';
 
+/* peças de xadrez (imagem para o Canva e jogo online) */
+const PECAS={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+/* Cada peça pode vir de um tipo de letra diferente (e o ♟ sai às vezes como emoji), por isso mede-se o desenho
+   de cada uma e encaixa-se na casa com uma altura fixa por tipo de peça, centrada pela base: todas ficam proporcionais. */
+const PECA_ALT={k:.78,q:.74,r:.64,b:.72,n:.68,p:.56},PECA_FONTE='"Apple Symbols","Segoe UI Symbol","DejaVu Sans","Noto Sans Symbols2","Noto Sans Symbols",serif';
+function desenharPeca(x,p,X,Y,cs){
+ const ch=PECAS[p]+'\uFE0E',t=PECA_ALT[p.toLowerCase()]||.7;x.save();x.font=`100px ${PECA_FONTE}`;x.textAlign='left';x.textBaseline='alphabetic';
+ const m=x.measureText(ch),w=(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)||m.width||60,h=(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)||70;
+ const k=Math.min(t*cs/h,.86*cs/w),bx=X+(cs-w*k)/2+m.actualBoundingBoxLeft*k,by=Y+cs*.9-m.actualBoundingBoxDescent*k;
+ x.translate(bx,by);x.scale(k,k);x.fillStyle='#111';x.fillText(ch,0,0);x.restore();
+}
 async function baixar(blob,nome){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 /* Reduz uma imagem (máx. lado, qualidade) e tira os dados GPS (o canvas não os copia) */
 async function reduzir(src,max,q){const bm=await createImageBitmap(src),s=Math.min(1,max/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return new Promise(ok=>c.toBlob(ok,'image/jpeg',q||.85))}
