@@ -232,7 +232,7 @@ function sudoku(z,ov,jb){
 /* --- Sopa de letras --- */
 function sopa(z,ov,jb){
  const L=(z.g&&z.g.l||[]).map(r=>r.toUpperCase().replace(/\s/g,''));const R=L.length,C=Math.max(...L.map(r=>r.length),1);
- const pal=(z.g&&z.g.w||[]).map(w=>norm(w).toUpperCase().replace(/[^A-Z]/g,'')).filter(Boolean);
+ const W0=(z.g&&z.g.w||[]).filter(w=>norm(w).replace(/[^A-Za-z]/g,'')),pal=W0.map(w=>norm(w).toUpperCase().replace(/[^A-Z]/g,'')),nome=w=>{const k=pal.indexOf(w);return k>=0?W0[k].toUpperCase():w};
  const chave='p2-sopa-'+ED.n+'-'+z.id;let achadas=LS.get(chave,[]);
  ov.classList.add('sopa');ov.style.setProperty('--c',C);ov.style.setProperty('--r',R);
  ov.innerHTML=`<div class="riscos"></div>`+Array.from({length:R*C},(_,i)=>`<span class="lt" data-i="${i}"></span>`).join('');
@@ -240,7 +240,7 @@ function sopa(z,ov,jb){
  const desenhaRiscos=()=>{const rs=ov.querySelector('.riscos');rs.innerHTML=achadas.map((a,k)=>risco(a.a,a.b,cores[k%cores.length])).join('')};
  const risco=(a,b,cor)=>{const r1=Math.floor(a/C),c1=a%C,r2=Math.floor(b/C),c2=b%C;const cw=100/C,rh=100/R;const x1=(c1+.5)*cw,y1=(r1+.5)*rh,x2=(c2+.5)*cw,y2=(r2+.5)*rh;
   return `<svg class="risco" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${cor}" stroke-width="${Math.min(cw,rh)*.78}" stroke-linecap="round" opacity=".55" vector-effect="none"/></svg>`};
- const lista=()=>{jb.innerHTML=`<div class="palavras">${pal.map(w=>`<span class="${achadas.some(a=>a.w===w)?'feita':''}">${w}</span>`).join('')}</div><p class="msg" role="status">${achadas.length}/${pal.length} palavras · arrasta o dedo sobre as letras impressas.</p><div class="acoes"><button class="btn sm" id="sorep">Recomeçar</button></div>`;
+ const lista=()=>{jb.innerHTML=`<div class="palavras">${pal.map(w=>`<span class="${achadas.some(a=>a.w===w)?'feita':''}">${esc(nome(w))}</span>`).join('')}</div><p class="msg" role="status">${achadas.length}/${pal.length} palavras · arrasta o dedo sobre as letras impressas.</p><div class="acoes"><button class="btn sm" id="sorep">Recomeçar</button></div>`;
   jb.querySelector('#sorep').onclick=()=>{achadas=[];LS.set(chave,achadas);desenhaRiscos();lista()}};
  desenhaRiscos();lista();if(pal.length&&achadas.length===pal.length){const ms=jb.querySelector('.msg');ms.className='msg ok';ms.textContent='✅ Já encontraste todas as palavras.'}
  let ini=null,atual=null;const temp=document.createElement('div');temp.className='riscos temp';ov.appendChild(temp);

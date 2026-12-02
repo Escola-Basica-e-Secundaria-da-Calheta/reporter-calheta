@@ -207,6 +207,95 @@ async function marcarImagensJogo(doc,P){
   for(const b of p.imgs){const w=Math.max(1,Math.round((b[2]-b[0])*s)),h=Math.max(1,Math.round((b[3]-b[1])*s));if(w<40||h<40)continue;
    const cr=document.createElement('canvas');cr.width=w;cr.height=h;cr.getContext('2d').drawImage(c,b[0]*s,b[1]*s,w,h,0,0,w,h);
    const ar=h/w,v=amostrar(cr),parece=M.some(a=>Math.abs(ar/a.ar-1)<.15&&parecenca(v,a.v)>=.5);
-   if(parece||temGrelha(cr)){const q=p.quaseJogo=p.quaseJogo||[];if(!q.includes(b))q.push(b)}}
+   const gr=!parece&&temGrelha(cr);
+   if(parece||gr){const q=p.quaseJogo=p.quaseJogo||[];if(!q.includes(b))q.push(b)}
+   /* grelha que não vem da app (ex.: sopa de letras feita noutro sítio): vira zona de jogo por configurar */
+   if(gr){const G=analisarGrelha(cr);if(G&&G.R>=4&&G.C>=4){const e=p.grelhaExt=p.grelhaExt||[];if(!e.some(o=>o.b===b))e.push({b,R:G.R,C:G.C})}}}
   pg.cleanup()}
 }
+
+/* ======== Grelhas vindas de fora (ex.: uma sopa de letras feita noutro sítio e posta no Canva) ======== */
+/* Mede a grelha numa imagem: devolve linhas, colunas e a caixa da grelha (em px). Primeiro procura as linhas
+   das casas; se não houver, usa as filas de letras. */
+function analisarGrelha(cv){
+ const W=cv.width,H=cv.height,d=cv.getContext('2d').getImageData(0,0,W,H).data,esc=new Uint8Array(W*H);
+ for(let i=0;i<W*H;i++)esc[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)<140&&d[i*4+3]>60?1:0;
+ const prof=(n,m,f)=>{const fr=[];for(let a=0;a<n;a++){let s=0;for(let b=0;b<m;b++)s+=f(a,b);fr.push(s/m)}return fr};
+ const fH=prof(H,W,(y,x)=>esc[y*W+x]),fV=prof(W,H,(x,y)=>esc[y*W+x]);
+ const faixas=(fr,lim,cont,maxEsp)=>{const out=[];let k=0;const N=fr.length;while(k<N){if(fr[k]>=lim){let e=k;while(e+1<N&&fr[e+1]>=cont)e++;if(e-k<=N*maxEsp)out.push((k+e)/2);k=e+1}else k++}return out};
+ const regular=v=>{if(v.length<3)return false;const g=v.slice(1).map((x,i)=>x-v[i]),m=g.reduce((a,b)=>a+b,0)/g.length,sd=Math.sqrt(g.reduce((a,b)=>a+(b-m)*(b-m),0)/g.length);return sd/m<.2};
+ const lh=faixas(fH,.45,.45,.03),lv=faixas(fV,.45,.45,.03);
+ if(regular(lh)&&regular(lv)&&lh.length>=3&&lv.length>=3)return {R:lh.length-1,C:lv.length-1,box:[lv[0],lh[0],lv[lv.length-1],lh[lh.length-1]],linhas:true};
+ /* sem linhas: centros das filas e colunas de letras */
+ const ch=faixas(fH,.06,.02,.09),cc=faixas(fV,.06,.02,.09);if(ch.length<3||cc.length<3)return null;
+ const sh=(ch[ch.length-1]-ch[0])/(ch.length-1),sv=(cc[cc.length-1]-cc[0])/(cc.length-1);
+ return {R:ch.length,C:cc.length,box:[Math.max(0,cc[0]-sv/2),Math.max(0,ch[0]-sh/2),Math.min(W,cc[cc.length-1]+sv/2),Math.min(H,ch[ch.length-1]+sh/2)],linhas:false};
+}
+/* Lê as letras (ou números, no sudoku) de cada casa com o Tesseract, que corre no próprio browser.
+   Na primeira vez descarrega cerca de 11 MB (lib/ocr/); depois fica guardado. */
+let OCR_W=null;
+async function ocrWorker(prog){
+ if(OCR_W)return OCR_W;
+ if(typeof Tesseract==='undefined')await loadScript('lib/ocr/tesseract.min.js');
+ const base=new URL('lib/ocr/',location.href).href;
+ OCR_W=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),gzip:true,logger:m=>{if(prog&&m.status==='recognizing text')return;if(prog&&m.progress!=null)prog(m.status,m.progress)}});
+ return OCR_W;
+}
+async function lerGrelhaImagem(cv,tipo,prog){
+ const G=analisarGrelha(cv);if(!G)throw new Error('Não encontrei uma grelha nesta imagem.');
+ const w=await ocrWorker(prog),num=tipo==='sudoku',LET=num?'123456789':'ABCDEFGHIJKLMNOPQRSTUVWXYZ',VAZ=num?'0':'·';
+ const [x0,y0,x1,y1]=G.box,cw=(x1-x0)/G.C,chh=(y1-y0)/G.R,S=56,m=G.linhas?.15:.05;
+ /* cada casa: só o miolo (sem as linhas), ampliado, a preto e branco */
+ const casa=(r,c)=>{const t=document.createElement('canvas');t.width=t.height=S;const tx=t.getContext('2d',{willReadFrequently:true});tx.fillStyle='#fff';tx.fillRect(0,0,S,S);
+  const sx=x0+(c+m)*cw,sy=y0+(r+m)*chh,sw=cw*(1-2*m),sh=chh*(1-2*m),k=Math.min(S/sw,S/sh);tx.drawImage(cv,sx,sy,sw,sh,(S-sw*k)/2,(S-sh*k)/2,sw*k,sh*k);
+  const im=tx.getImageData(0,0,S,S),p=im.data;let esc=0;for(let i=0;i<p.length;i+=4){const v=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)<150?0:255;if(!v)esc++;p[i]=p[i+1]=p[i+2]=v;p[i+3]=255}tx.putImageData(im,0,0);
+  return {t,vazia:esc<S*S*.015}};
+ const ler=async(cvs,psm)=>{await w.setParameters({tessedit_pageseg_mode:String(psm),tessedit_char_whitelist:LET});const {data}=await w.recognize(cvs);return (data.text||'').toUpperCase().replace(/[^A-Z0-9]/g,'')};
+ const out=[],TODAS=[];
+ for(let r=0;r<G.R;r++){const cs=[];for(let c=0;c<G.C;c++)cs.push(casa(r,c));TODAS.push(cs);
+  /* 1.º a fila inteira (letras afastadas), que o Tesseract lê melhor; se não der o número certo de letras, casa a casa */
+  const cheias=cs.filter(q=>!q.vazia),f=document.createElement('canvas'),gap=S*.6;f.width=Math.max(1,cheias.length*(S+gap)+gap);f.height=S+gap;const fx=f.getContext('2d');fx.fillStyle='#fff';fx.fillRect(0,0,f.width,f.height);
+  cheias.forEach((q,k)=>fx.drawImage(q.t,gap+k*(S+gap),gap/2));
+  let txt='',conf=[];if(cheias.length){await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:LET});const {data}=await w.recognize(f,{},{text:true,blocks:true});
+   txt=(data.text||'').toUpperCase().replace(/[^A-Z0-9]/g,'');(data.blocks||[]).forEach(bk=>(bk.paragraphs||[]).forEach(pp=>(pp.lines||[]).forEach(ln=>(ln.words||[]).forEach(wd=>(wd.symbols||[]).forEach(sy=>{if(/[A-Z0-9]/i.test(sy.text))conf.push(sy.confidence)})))))}
+  let lin='';
+  if(txt.length===cheias.length){let k=0;for(const q of cs){if(q.vazia){lin+=VAZ;continue}let ch=txt[k];
+    /* letra duvidosa: lê-se outra vez sozinha e fica a leitura mais segura */
+    if(conf.length===txt.length&&conf[k]<85){await w.setParameters({tessedit_pageseg_mode:'10',tessedit_char_whitelist:LET});const {data}=await w.recognize(q.t);const x=(data.text||'').toUpperCase().replace(/[^A-Z0-9]/g,'')[0];if(x&&x!==ch&&data.confidence>conf[k])ch=x}
+    lin+=ch;k++}}
+  else for(const q of cs){if(q.vazia){lin+=VAZ;continue}let ch=(await ler(q.t,10))[0];if(!ch)ch=(await ler(q.t,8))[0];if(!ch)ch=(await ler(q.t,13))[0];
+   if(!ch&&!num){await w.setParameters({tessedit_pageseg_mode:'10',tessedit_char_whitelist:''});const {data}=await w.recognize(q.t);const x=(data.text||'').trim().toUpperCase()[0];ch=x&&({'0':'O','1':'I','5':'S','8':'B','2':'Z','6':'G','|':'I'}[x]||(/[A-Z]/.test(x)?x:''))}
+   lin+=ch||'?'}
+  if(num)lin=lin.replace(/[^1-9]/g,'0');out.push(lin);if(prog)prog('A ler as letras',(r+1)/G.R)}
+ /* coerência: letras iguais têm o mesmo desenho. Uma casa que não se parece com as outras da mesma letra é relida sem essa letra. */
+ if(!num){const vec=t=>{const x=t.getContext('2d').getImageData(0,0,S,S).data;let a=S,b=S,c=-1,d=-1;for(let yy=0;yy<S;yy++)for(let xx=0;xx<S;xx++)if(x[(yy*S+xx)*4]<128){if(xx<a)a=xx;if(xx>c)c=xx;if(yy<b)b=yy;if(yy>d)d=yy}
+   const N=16,v=new Float32Array(N*N);if(c<a)return v;const k=document.createElement('canvas');k.width=k.height=N;const kx=k.getContext('2d');kx.fillStyle='#fff';kx.fillRect(0,0,N,N);kx.drawImage(t,a,b,c-a+1,d-b+1,0,0,N,N);const q=kx.getImageData(0,0,N,N).data;for(let i=0;i<N*N;i++)v[i]=1-q[i*4]/255;return v};
+  const cos=(u,v)=>{let s=0,a=0,b=0;for(let i=0;i<u.length;i++){s+=u[i]*v[i];a+=u[i]*u[i];b+=v[i]*v[i]}return a&&b?s/Math.sqrt(a*b):0};
+  const V=TODAS.map(rw=>rw.map(q=>q.vazia?null:vec(q.t))),grupos={};
+  out.forEach((ln,r)=>[...ln].forEach((ch,c)=>{if(V[r][c]&&/[A-Z]/.test(ch))(grupos[ch]=grupos[ch]||[]).push([r,c])}));
+  for(const [ch,ps] of Object.entries(grupos)){if(ps.length<3)continue;
+   for(const [r,c] of ps){const outros=ps.filter(p=>p[0]!==r||p[1]!==c),med=outros.reduce((m,[rr,cc])=>{V[rr][cc].forEach((x,i)=>m[i]+=x/outros.length);return m},new Float32Array(256));
+    if(cos(V[r][c],med)<.82){let x='';
+     /* outra vez, sem essa letra; primeiro a casa sozinha, depois com uma margem maior */
+     const big=document.createElement('canvas');big.width=big.height=S*2;const bx=big.getContext('2d');bx.fillStyle='#fff';bx.fillRect(0,0,S*2,S*2);bx.drawImage(TODAS[r][c].t,S/2,S/2);
+     for(const [img,psm] of [[TODAS[r][c].t,10],[big,10],[big,8],[big,13]]){await w.setParameters({tessedit_pageseg_mode:String(psm),tessedit_char_whitelist:LET.replace(ch,'')});const {data}=await w.recognize(img);x=(data.text||'').toUpperCase().replace(/[^A-Z]/g,'')[0]||'';if(x)break}
+     out[r]=out[r].slice(0,c)+(x||'?')+out[r].slice(c+1)}}}}
+ return {linhas:out,R:G.R,C:G.C,area:[x0/cv.width,y0/cv.height,(x1-x0)/cv.width,(y1-y0)/cv.height]};
+}
+/* posição de uma palavra na grelha (8 sentidos): {a:[r,c], b:[r,c]} ou null */
+function posNaGrelha(L,w){const R=L.length,C=L[0]?L[0].length:0,D=[[0,1],[1,0],[1,1],[1,-1],[0,-1],[-1,0],[-1,-1],[-1,1]];
+ for(let r=0;r<R;r++)for(let c=0;c<C;c++){if(L[r][c]!==w[0])continue;for(const[dr,dc]of D){let k=1;for(;k<w.length;k++){const rr=r+dr*k,cc=c+dc*k;if(rr<0||cc<0||rr>=R||cc>=C||L[rr][cc]!==w[k])break}if(k===w.length)return {a:[r,c],b:[r+dr*(w.length-1),c+dc*(w.length-1)]}}}return null}
+/* Corrige a leitura com as palavras dadas pelo professor: se uma palavra cabe num sítio com, no máximo, 1 letra diferente
+   (ou 2 nas palavras de 8 letras ou mais), essas letras passam a ser as da palavra. Devolve {L, mudadas, faltam}. */
+function corrigirComPalavras(L0,pal){
+ const L=L0.map(r=>r.split('')),R=L.length,C=R?Math.max(...L.map(r=>r.length)):0,D=[[0,1],[1,0],[1,1],[1,-1],[0,-1],[-1,0],[-1,-1],[-1,1]];let mud=0;const faltam=[];
+ const ok=w=>posNaGrelha(L.map(r=>r.join('')),w);
+ for(const w of pal){if(!w||ok(w))continue;const lim=w.length>=8?2:1;let melhor=null;
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++)for(const[dr,dc]of D){const re=r+dr*(w.length-1),ce=c+dc*(w.length-1);if(re<0||ce<0||re>=R||ce>=C)continue;
+   let dif=[];for(let k=0;k<w.length&&dif.length<=lim;k++){const rr=r+dr*k,cc=c+dc*k;if(L[rr][cc]!==w[k])dif.push([rr,cc,w[k]])}
+   if(dif.length<=lim&&(!melhor||dif.length<melhor.length))melhor=dif}
+  if(melhor){melhor.forEach(([rr,cc,ch])=>{L[rr][cc]=ch;mud++})}else faltam.push(w)}
+ return {L:L.map(r=>r.join('')),mudadas:mud,faltam};
+}
+/* palavras escritas numa linha (separadas por · , ; ou mudança de linha) */
+function separarPalavras(s){return String(s||'').split(/[\n·•,;|]+/).map(w=>w.trim()).filter(Boolean)}

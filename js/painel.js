@@ -80,8 +80,8 @@ async function novaEdicao(file){
   usados=usados.filter(n=>!velhos.includes(n));
   const sug=an.info.n&&!usados.includes(+an.info.n)?+an.info.n:Math.max(0,...usados)+1;
   const c={};an.zonas.forEach(z=>{const k=z.t==='jogo'?z.j:z.t;c[k]=(c[k]||0)+1});
-  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b>.${(()=>{const jj=an.zonas.filter(z=>z.t==='jogo'),ni=an.zonas.filter(z=>z.t==='imagem').length,pl=(n,a,b)=>n+' '+(n===1?a:b);
-    return ` Encontrei <b>${pl(ni,'imagem','imagens')}</b> (sem o logótipo) e <b>${pl(jj.length,'jogo','jogos')}</b>${jj.length?' ('+jj.map(z=>esc(z.ti)+' na pág. '+z.p).join(', ')+(an.nj?`; ${an.nj} criados na app`:'')+')':''}. Confirma no editor. Os artigos marcas tu: com «＋ Desenhar zona» pões o ícone «💬 Participa» e arrastas para onde quiseres.`})()}</p>
+  const md=abrirModal(`<form class="pp-form" id="nf"><h2>Nova edição</h2><p>Li <b>${an.pags} páginas</b>.${(()=>{const jj=an.zonas.filter(z=>z.t==='jogo'&&!z.porLer),px=an.zonas.filter(z=>z.porLer),ni=an.zonas.filter(z=>z.t==='imagem').length,pl=(n,a,b)=>n+' '+(n===1?a:b);
+    return ` Encontrei <b>${pl(ni,'imagem','imagens')}</b> (sem o logótipo) e <b>${pl(jj.length,'jogo','jogos')}</b>${jj.length?' ('+jj.map(z=>esc(z.ti)+' na pág. '+z.p).join(', ')+(an.nj?`; ${an.nj} criados na app`:'')+')':''}. ${px.length?` Encontrei também <b>${px.length===1?'1 jogo feito fora da app':px.length+' jogos feitos fora da app'}</b> (${px.map(z=>z.ti.toLowerCase()+' na pág. '+z.p).join(', ')}): no editor, a app lê as letras e só tens de escrever as palavras.`:''} Confirma no editor. Os artigos marcas tu: com «＋ Desenhar zona» pões o ícone «💬 Participa» e arrastas para onde quiseres.`})()}</p>
    <label for="nn">Número da edição</label><input class="campo" id="nn" type="number" min="1" value="${sug}" required><p class="nota">${usados.length?'Números já usados (incluindo a versão antiga): '+usados.sort((a,b)=>a-b).join(', ')+'. ':''}${velhos.length?'Rascunhos antigos que nunca saíram e podem ser substituídos: n.º '+velhos.join(', ')+'.':''}</p>
    <label for="nt">Período</label><input class="campo" id="nt" value="${esc(an.info.titulo||'')}" placeholder="1.º período ${anoLetivo()}" list="nts"><datalist id="nts">${[1,2,3].map(i=>`<option value="${i}.º período ${anoLetivo()}">`).join('')}</datalist>
    <div class="acoes"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn pri">Criar e marcar zonas</button></div><p class="msg" role="status"></p></form>`);
@@ -142,8 +142,8 @@ async function analisarPDF(buf,prog){
  const capa=P[0]?P[0].linhas.map(l=>l.s).join(' \n '):'';
  const info={n:(capa.match(/n\.?\s*[º°o]\s*(\d{1,3})\b/i)||[])[1],titulo:periodoDe(capa)||((capa.match(new RegExp(`((?:${MESES_RE})\\s*(?:de\\s*)?\\d{4})`,'i'))||[])[1]||'')};
  const ids=new Set();const jg=P.flatMap(p=>{try{return detetarJogos(p,P)}catch(e){console.warn(e);return p.jogosImg||[]}});
- let ims=[];try{ims=detetarImagens(P,0,jg)}catch(e){console.warn(e)}
- const zonas=[...jg,...ims].map(z=>{const b=slug(z.ti||(z.t==='imagem'?'imagem':'zona')).slice(0,40);let id=b+'-p'+z.p,k=2;while(ids.has(id))id=b+'-p'+z.p+'-'+k++;ids.add(id);z.id=id;return z});
+ let ims=[],ext=[];try{ims=detetarImagens(P,0,jg)}catch(e){console.warn(e)}try{ext=zonasGrelhaExt(P,jg)}catch(e){console.warn(e)}
+ const zonas=[...jg,...ext,...ims].map(z=>{const b=slug(z.ti||(z.t==='imagem'?'imagem':'zona')).slice(0,40);let id=b+'-p'+z.p,k=2;while(ids.has(id))id=b+'-p'+z.p+'-'+k++;ids.add(id);z.id=id;return z});
  return {info,pags:P.length,ratio,zonas,P,nj};
 }
 function estatTexto(P){
@@ -367,6 +367,12 @@ function ligarRato(){
   else if(op.mexeu){if(op.z&&op.z.t!=='jogo')delete op.z.auto;sujo();desenharZonasEd()}
   op=null};
 }
+/* zonas de jogo por configurar, para grelhas que não vêm da app (sopa de letras de fora, sudoku de fora) */
+function zonasGrelhaExt(P,jogos){const out=[];
+ P.forEach(p=>(p.grelhaExt||[]).forEach(({b,R,C})=>{const r=[b[0]/p.W,b[1]/p.H,(b[2]-b[0])/p.W,(b[3]-b[1])/p.H].map(v=>Math.round(v*10000)/10000);
+  if((jogos||[]).some(z=>z.p===p.n&&z.t==='jogo'&&sobrepoe(z.r,r)>.3))return;const j=R===9&&C===9?'sudoku':'sopa';
+  out.push({p:p.n,r,t:'jogo',j,ti:j==='sudoku'?'Sudoku':'Sopa de letras',g:j==='sudoku'?{d:'',area:[0,0,1,1]}:{l:[],w:[],area:[0,0,1,1]},porLer:true})}));
+ return out}
 /* artigo → ícone «💬 Participa»: guarda a área (para voltar atrás) e põe o ícone no canto de cima, à direita, da área; depois arrasta-se */
 function paraIcone(z){if(z.icone)return;if(z.r[2]>.06||z.r[3]>.04)z.area=z.r.slice();const a=z.area||z.r,w=.13,h=.028;z.r=[Math.max(0,Math.min(1-w,a[0]+a[2]-w)),Math.max(0,a[1]),w,h].map(v=>Math.round(v*10000)/10000);z.icone=true}
 /* imagem escolhida por engano → de volta a artigo: repõe o título, o texto e a caixa do título lidos do PDF */
@@ -441,20 +447,24 @@ function ladoEd(){
   else if((z.j||'sudoku')==='sudoku'){const d=(g.d||'').padEnd(81,'0');const sol=resolverSudoku(d.replace(/[^0-9]/g,'0'));
    h+=`<label>Números impressos <small>(9 linhas; ponto = casa vazia)</small></label><textarea class="campo mono" rows="9" data-k="gd">${Array.from({length:9},(_,r)=>d.slice(r*9,r*9+9).replace(/0/g,'.')).join('\n')}</textarea>
    <p class="msg ${sol?'ok':'err'}">${sol?'✓ O sudoku tem solução.':'✗ Assim o sudoku não tem solução: confirma os números.'}</p>`}
-  else h+=`<label>Letras da grelha <small>(uma linha por fila)</small></label><textarea class="campo mono" rows="8" data-k="gl">${esc((g.l||[]).join('\n'))}</textarea>
-   <label>Palavras a encontrar <small>(uma por linha)</small></label><textarea class="campo" rows="5" data-k="gw">${esc((g.w||[]).join('\n'))}</textarea>${(g.w||[]).filter(w=>!naGrelha(g.l||[],norm(w).toUpperCase().replace(/[^A-Z]/g,''))).length?'<p class="msg err">Há palavras que não estão na grelha.</p>':''}`;
-  if(!z.jogo&&z.j!=='cruzadas'&&z.j!=='xadrez'&&z.j!=='termo')h+=`<div class="acoes"><button class="btn sm" data-acao="lergrelha">🔍 Ler da página</button><button class="btn sm" data-acao="testar">▶ Experimentar</button></div><p class="nota">Ajusta a zona para ficar exatamente sobre a grelha (dos cantos de fora) e depois carrega em <b>Ler da página</b>.</p>`}
+  else h+=`<label>Palavras a encontrar <small>(uma por linha, ou separadas por · ou vírgulas)</small></label><textarea class="campo" rows="5" data-k="gw" placeholder="Holly · Jingle bells · Wreath">${esc((g.w||[]).join('\n'))}</textarea>
+   <label>Letras da grelha <small>(uma linha por fila; a app lê-as da imagem)</small></label><textarea class="campo mono" rows="${Math.min(14,Math.max(6,(g.l||[]).length))}" data-k="gl">${esc((g.l||[]).join('\n'))}</textarea>
+   <div id="sopainfo">${infoSopa(z)}</div>`;
+  if(!z.jogo&&z.j!=='cruzadas'&&z.j!=='xadrez'&&z.j!=='termo')h+=`<div class="acoes"><button class="btn sm" data-acao="ocr">🔍 Ler ${z.j==='sopa'?'as letras':'os números'} da imagem</button><button class="btn sm" data-acao="lergrelha">📄 Ler o texto do PDF</button><button class="btn sm" data-acao="testar">▶ Experimentar</button></div><p class="nota">A grelha é uma imagem (por exemplo, feita noutro sítio e posta no Canva)? Carrega em <b>Ler ${z.j==='sopa'?'as letras':'os números'} da imagem</b>: a app encontra as casas sozinha. Se a grelha for texto do Canva, usa <b>Ler o texto do PDF</b> com a zona exatamente sobre a grelha.</p>`}
  if(z.t==='animacao')h+=`<label>Animação</label><select class="campo" data-k="a">${opt(ANIMS,z.a||'surgir')}</select><div class="acoes"><button class="btn sm" data-acao="prever">▶ Pré-visualizar</button></div><p class="nota">A zona marcada ganha movimento quando a página aparece (no jornal online; o papel fica igual). Não tem comentários nem botões: é só para dar vida a um título, uma imagem ou um desenho.</p>`;
  h+=`<p class="nota ezid">Ligação: <code>#n${EZ.e.n}/p${z.p}/${esc(z.id)}</code></p><div class="acoes"><button class="btn sm perigo" data-acao="apagar">Apagar zona</button></div>`;
  L.innerHTML=h;
+  /* jogo feito fora da app, ainda por ler: lê as letras sozinho quando se abre a zona */
+  if(z.t==='jogo'&&z.porLer&&!z.jogo){EZ.ocrA=EZ.ocrA||{};if(!EZ.ocrA[z.id]){EZ.ocrA[z.id]=1;const ob=L.querySelector('[data-acao="ocr"]');setTimeout(()=>lerOCRZona(z,ob&&ob.isConnected?ob:null),50)}}
  L.querySelectorAll('[data-src]').forEach(async el=>{el.src=await urlMedia(el.dataset.src)});
  L.oninput=ev=>{const el=ev.target,k=el.dataset.k;if(z.t!=='jogo')delete z.auto;if(el.dataset.leg!=null){z.fotos[+el.dataset.leg].l=el.value;return sujo()}if(!k)return;
   if(['ti','s','au','tx','q','yt'].includes(k)){z[k]=el.value;if(k==='ti'||k==='q')desenharZonasEd()}
   else if(k==='o')z.o=el.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,8);
   else if(k==='gd'){z.g=z.g||{area:[0,0,1,1]};z.g.d=el.value.split('\n').slice(0,9).map(r=>r.replace(/[^0-9.]/g,'').replace(/\./g,'0').padEnd(9,'0').slice(0,9)).join('').padEnd(81,'0');delete z.g.s}
   else if(k==='gl'){z.g=z.g||{area:[0,0,1,1]};z.g.l=el.value.split('\n').map(r=>norm(r).toUpperCase().replace(/[^A-Z·.]/g,'')).filter(Boolean)}
-  else if(k==='gw'){z.g=z.g||{area:[0,0,1,1]};z.g.w=el.value.split('\n').map(w=>w.trim()).filter(Boolean)}
+  else if(k==='gw'){z.g=z.g||{area:[0,0,1,1]};z.g.w=separarPalavras(el.value)}
   else if(k==='tw'||k==='td'||k==='tn'){z.g=z.g||{area:[0,0,1,1]};if(k==='tw'){z.g.w=palavraJogo(el.value);desenharZonasEd()}if(k==='td')z.g.dica=el.value;if(k==='tn'){z.g.n=Math.max(3,Math.min(8,+el.value||6));desenharZonasEd()}}
+  if(k==='gl'||k==='gw'){const i=$('#sopainfo');if(i)i.innerHTML=infoSopa(z)}
   sujo()};
  L.onchange=ev=>{const el=ev.target,k=el.dataset.k;if(!k)return;
   if(k==='t'){z.t=el.value;voltaArtigo(z);if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'&&!z.fotos)z.fotos=[];if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
@@ -463,7 +473,7 @@ function ladoEd(){
   if(k==='icone'){if(el.checked)paraIcone(z);else{if(z.area)z.r=z.area;delete z.icone}sujo();desenharZonasEd()}
   if(k==='garea'){z.imgApp=el.value==='img';const j=(EZ.jogos||[]).find(x=>x.id===z.jogo);z.g.area=z.imgApp&&j?areaJogo(j):[0,0,1,1];sujo();desenharZonasEd();return ladoEd()}
   if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);if(!z.imgApp)z.g.area=[0,0,1,1];z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
-  if(k==='gd'||k==='gw'||k==='yt'||k==='tw')ladoEd()};
+  if(k==='gd'||k==='yt'||k==='tw')ladoEd()};
  L.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const a=b.dataset.acao;
   if(b.dataset.tipo){z.t=b.dataset.tipo;if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'){if(!z.fotos)z.fotos=[];if(/^(artigo|zona)(-\d+)?$/.test(z.id))z.id=novoId('galeria');EZ.nova=null}if(z.t==='imagem'){(EZ.bak=EZ.bak||new Map).set(z,{ti:z.ti,tx:z.tx,tb:z.tb});z.ti='';delete z.tx;delete z.tb}voltaArtigo(z);if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
   if(b.dataset.tirarf!=null){z.fotos.splice(+b.dataset.tirarf,1);sujo();desenharZonasEd();return ladoEd()}
@@ -481,6 +491,9 @@ function ladoEd(){
   if(a==='hq'){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const f=i.files[0];if(!f)return;b.disabled=true;b.textContent='A enviar…';
    try{const g=await reduzir(f,3200,.9);z.hq=await db.subir(g,'jpg');sujo();ladoEd();aviso('Foto em alta qualidade carregada. Carrega em Guardar.')}catch(e){console.warn(e);aviso('Não foi possível enviar a foto.','err');b.disabled=false}};i.click();return}
   if(a==='lergrelha')return lerGrelha(z);
+  if(a==='ocr')return lerOCRZona(z,b);
+  if(a==='corrsopa'){const g=z.g,r=corrigirComPalavras(g.l,palavrasSopa(g));g.l=r.L;sujo();aviso(r.mudadas?`Corrigi ${r.mudadas} ${r.mudadas===1?'letra':'letras'} com as palavras.`:'Não encontrei correções seguras.',r.mudadas?'':'err');return ladoEd()}
+  if(a==='solsopa')return verSolucaoSopa(z);
   if(a==='testar'){const ed=ED;ED=EZ.e;const d=DOC;DOC=EZ.doc;try{await abrirJogo(z)}finally{}const m=[...$$('.modal.aberto')].pop();if(m)m._fechar=()=>{ED=ed;DOC=d};return}
  };
 }
@@ -493,6 +506,36 @@ async function juntarFotos(z,modoF,b){
   catch(e){console.warn(e);aviso(e.message==='antigo'?'Esse documento é do formato antigo (.doc): guarda-o como .docx.':'Não foi possível juntar as fotos.','err')}
   b.disabled=false;b.textContent=t;desenharZonasEd();ladoEd()};i.click();
 }
+/* palavras normalizadas (sem acentos nem espaços) */
+const palavrasSopa=g=>(g.w||[]).map(w=>norm(w).toUpperCase().replace(/[^A-Z]/g,'')).filter(Boolean);
+function infoSopa(z){const g=z.g||{},L=g.l||[],W=palavrasSopa(g);
+ if(!L.length)return `<p class="nota">${z.porLer?'⏳ A app vai ler as letras da imagem…':'Ainda sem letras: carrega em <b>🔍 Ler as letras da imagem</b>.'}</p>`;
+ const C=Math.max(...L.map(r=>r.length)),irr=L.some(r=>r.length!==C),dv=L.join('').replace(/[A-Z]/g,'').length;
+ let h=`<p class="nota">Grelha de ${L.length}×${C} letras.${irr?' <b>Há filas com tamanhos diferentes.</b>':''}${dv?` <b>${dv} ${dv===1?'casa ficou':'casas ficaram'} por ler</b> (com «?» ou «·»): corrige à mão.`:''}</p>`;
+ if(!W.length)return h+'<p class="msg">Escreve as palavras a encontrar.</p>';
+ const falt=(g.w||[]).filter(w=>!posNaGrelha(L,norm(w).toUpperCase().replace(/[^A-Z]/g,'')));
+ h+=falt.length?`<p class="msg err">${W.length-falt.length} de ${W.length} palavras encontradas na grelha. Faltam: <b>${falt.map(esc).join(', ')}</b>.</p><div class="acoes"><button class="btn sm" data-acao="corrsopa">🪄 Corrigir as letras com as palavras</button></div>`
+  :`<p class="msg ok">✓ As ${W.length} palavras estão todas na grelha.</p>`;
+ return h+`<div class="acoes"><button class="btn sm" data-acao="solsopa">👁 Ver a solução</button></div>`}
+/* desenha a zona (a página recortada) num canvas com ~px de largura */
+async function zonaCanvas(z,px){const pg=await EZ.doc.getPage(z.p),vp0=pg.getViewport({scale:1}),[x,y,w,h]=z.r,s=Math.min(8,px/(w*vp0.width)),vp=pg.getViewport({scale:s});
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*vp.width));c.height=Math.max(1,Math.round(h*vp.height));const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.translate(-x*vp.width,-y*vp.height);await pg.render({canvasContext:cx,viewport:vp}).promise;cx.setTransform(1,0,0,1,0,0);return c}
+async function lerOCRZona(z,b){
+ if(b){if(b.disabled)return;b.disabled=true}const txt=b?b.textContent:'',sopa=z.j==='sopa';
+ const prog=(st,p)=>{if(b&&b.isConnected)b.textContent=(/load|initial|download/i.test(st)?'A preparar o leitor… ':'A ler… ')+Math.round((p||0)*100)+'%'};
+ try{const c=await zonaCanvas(z,2000),r=await lerGrelhaImagem(c,sopa?'sopa':'sudoku',prog);z.g=z.g||{};z.g.area=r.area.map(v=>Math.round(v*10000)/10000);
+  if(sopa){z.g.l=r.linhas;let msg=`Li uma grelha de ${r.R}×${r.C} letras.`;if(palavrasSopa(z.g).length){const k=corrigirComPalavras(z.g.l,palavrasSopa(z.g));z.g.l=k.L;if(k.mudadas)msg+=` Corrigi ${k.mudadas} com as palavras.`}aviso(msg+' Confirma e escreve as palavras.')}
+  else{if(r.R!==9||r.C!==9)throw new Error(`Encontrei uma grelha de ${r.R}×${r.C}, não de 9×9.`);z.g.d=r.linhas.join('');aviso(`Li ${z.g.d.replace(/0/g,'').length} números. Confirma-os.`)}
+  delete z.porLer;sujo();desenharZonasEd();if(EZ.sel===z)ladoEd()}
+ catch(e){console.warn(e);aviso(e.message||'Não foi possível ler a imagem.','err');delete z.porLer;if(EZ&&EZ.sel===z)ladoEd()}
+ if(b&&b.isConnected){b.disabled=false;b.textContent=txt}}
+async function verSolucaoSopa(z){const g=z.g||{},L=g.l||[],R=L.length,C=R?Math.max(...L.map(r=>r.length)):0;if(!R)return;
+ const c=await zonaCanvas(z,1100),x=c.getContext('2d'),a=g.area||[0,0,1,1],X=a[0]*c.width,Y=a[1]*c.height,cw=a[2]*c.width/C,ch=a[3]*c.height/R;
+ const cores=['#e63946','#1d7fd8','#2a9d48','#f4a000','#8e44ad','#e76f51','#0e8f8f','#d81b60'],achadas=[];
+ (g.w||[]).forEach((w0,k)=>{const w=norm(w0).toUpperCase().replace(/[^A-Z]/g,''),p=posNaGrelha(L,w);if(!p)return;achadas.push(w0);
+  x.save();x.globalAlpha=.42;x.strokeStyle=cores[k%cores.length];x.lineCap='round';x.lineWidth=Math.min(cw,ch)*.78;x.beginPath();x.moveTo(X+(p.a[1]+.5)*cw,Y+(p.a[0]+.5)*ch);x.lineTo(X+(p.b[1]+.5)*cw,Y+(p.b[0]+.5)*ch);x.stroke();x.restore()});
+ const url=c.toDataURL('image/png'),m=abrirModal(`<div class="pp-form"><h2>Solução: ${esc(z.ti||'Sopa de letras')}</h2><img src="${url}" alt="Solução da sopa de letras" style="width:100%;border-radius:8px;border:1px solid #ddd"><p class="nota">${achadas.length} de ${(g.w||[]).length} palavras: ${achadas.map(esc).join(' · ')}</p><div class="acoes"><button class="btn" id="solbx">⬇ Descarregar (PNG)</button><button class="btn" data-fechar>Fechar</button></div></div>`);
+ m.querySelector('#solbx').onclick=()=>c.toBlob(bl=>baixar(bl,'solucao-'+slug(z.ti||'sopa')+'.png'),'image/png')}
 async function lerGrelha(z){
  const p=await dadosPagina(z.p),[x,y,w,h]=z.r,W=p.W,H=p.H,X=x*W,Y=y*H,ZW=w*W,ZH=h*H;
  const pts=p.ch.filter(c=>c.x>=X&&c.x<=X+ZW&&c.y>=Y&&c.y<=Y+ZH);
@@ -714,13 +757,14 @@ function animCanva(acao,b){
 /* procura jogos (imagens da app e grelhas de texto) nas páginas pedidas; acrescenta as zonas novas e
    tira as zonas de imagem detetadas que estavam por cima de um jogo. Devolve quantos acrescentou. */
 async function jogosNasPaginas(pags,P){
- const js=(EZ.jogos||[]);pags.forEach(p=>{delete p.jogosImg;delete p.quaseJogo});
+ const js=(EZ.jogos||[]);pags.forEach(p=>{delete p.jogosImg;delete p.quaseJogo;delete p.grelhaExt});
  try{await encontrarJogosImg(EZ.doc,pags,js.filter(j=>!j.ed||j.ed===EZ.e.n))}catch(e){console.warn(e)}
  try{const outros=js.filter(j=>j.ed&&j.ed!==EZ.e.n);if(outros.length){const Q=pags.map(p=>({n:p.n,W:p.W,H:p.H,imgs:p.imgs}));await encontrarJogosImg(EZ.doc,Q,outros);Q.forEach((q,k)=>{if(q.quaseJogo)pags[k].quaseJogo=(pags[k].quaseJogo||[]).concat(q.quaseJogo)})}}catch(e){console.warn(e)}
  try{await marcarImagensJogo(EZ.doc,pags)}catch(e){console.warn(e)}
  let ac=0;
  for(const p of pags){let novos=[];try{novos=detetarJogos(p,P)}catch(e){console.warn(e)}
   novos.forEach(z=>{if(EZ.e.zonas.some(o=>o.p===z.p&&o.t==='jogo'&&sobrepoe(o.r,z.r)>.5))return;z.id=novoId(z.ti+'-p'+z.p);EZ.e.zonas.push(z);ac++;if(z.jogo){const j=js.find(x=>x.id===z.jogo);if(j)j.ed=EZ.e.n}});
+  zonasGrelhaExt([p],EZ.e.zonas).forEach(z=>{z.id=novoId(slug(z.ti)+'-p'+z.p);EZ.e.zonas.push(z);ac++});
   const J=EZ.e.zonas.filter(z=>z.p===p.n&&z.t==='jogo');
   EZ.e.zonas=EZ.e.zonas.filter(z=>!(z.p===p.n&&z.t==='imagem'&&z.auto&&(J.some(o=>sobrepoe(o.r,z.r)>.3)||(p.quaseJogo||[]).some(q=>sobrepoe([q[0]/p.W,q[1]/p.H,(q[2]-q[0])/p.W,(q[3]-q[1])/p.H],z.r)>.5))))}
  return ac;

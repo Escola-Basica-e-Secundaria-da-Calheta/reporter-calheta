@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.13.0';
+const VERSAO='2.14.0';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.14.0','02/12/2026',['Sopas de letras (e sudokus) feitas fora da app: põe a imagem no Canva; ao carregar o PDF, a app reconhece que é um jogo, cria a zona e lê sozinha as letras da imagem. Só tens de escrever as palavras (uma por linha, ou separadas por · ou vírgulas).','A app confirma se todas as palavras estão na grelha, pode corrigir letras mal lidas com as palavras e mostra a solução («👁 Ver a solução», que se pode descarregar em PNG).','Botão «🔍 Ler as letras da imagem» (ou «os números», no sudoku) em qualquer zona de jogo. Na primeira vez descarrega o leitor de letras (cerca de 11 MB).','No jornal, a lista de palavras da sopa mostra-as como foram escritas (ex.: «JINGLE BELLS»).']],
  ['2.13.0','01/12/2026',['Revisão geral (5 testes em paralelo): cerca de 45 erros corrigidos.','Jornal: as ligações para uma página (e «Ver no jornal») abrem mesmo nessa página; no telemóvel, deslizar por cima de uma zona vira a página; já não volta a edição antiga depois de um erro nem quando se muda depressa de edição; menu ⋯, contador e grelha de páginas acessíveis.','Leitores: seta «›» da galeria visível; votar já não apaga a resposta escrita; «Ouvir o texto» pára ao fechar; galeria com uma só foto sem setas; imagem de partilha certa nos artigos com ícone; painel/folha certos ao rodar o ecrã; tocar no fundo fecha a folha no telemóvel.','Editor de zonas: «Marcar a caixa do título» já não fica preso; mexer um artigo já não mexe o título de outro; escolher «Imagem» por engano não apaga o texto do artigo; a página reajusta-se ao mudar o tamanho da janela; a deteção usa sempre a página certa.','Jogos: a grelha online já não tapa o título nem os botões; jogos resolvidos dizem-no depois de recarregar; validação das palavras cruzadas e da sopa de letras; Termo e xadrez guardam o que está escrito; corrigida uma solução errada no problema «Dama e rei».','Painel: mensagens de «Pôr no ar»/«Tirar do ar» visíveis; Esc fecha as janelas; relatório com o número da edição; a app volta a guardar-se para abrir sem rede; moderação no telemóvel; textos de ajuda atualizados.']],
  ['2.12.2','01/12/2026',['Jogos: clica no título de um jogo (✏️) para o mudar; Enter guarda, Esc cancela.']],
  ['2.12.1','01/12/2026',['Editor de zonas: «Ver no jornal» abre o jornal na página que estás a editar.']],
@@ -147,7 +148,7 @@ const AJUDA_SERVIDOR='A sessão não está a chegar ao servidor. Quase sempre é
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.13.0');
+  await loadScript('lib/supabase.js?v=2.14.0');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -162,7 +163,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.13.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.14.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}
