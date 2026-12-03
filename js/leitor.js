@@ -12,6 +12,7 @@ function rota(){
  fecharPainelProf();
  if(h==='arquivo')return verArquivo();
  if(h==='acessibilidade')return verAcessibilidade();
+ if(h==='jogos')return verJogos();
  const m=h.match(/^n(\d+)(?:\/p(\d+))?(?:\/([\w-]+))?$/);
  if(m)return abrirEdicao(Number(m[1]),m[2]?Number(m[2]):null,m[3]||null);
  const vis=visiveis();
@@ -246,14 +247,14 @@ function menuMais(btn){
  const m=$('#menumais');if(!m.hidden){fecharMenu();return}
  m.innerHTML=`<button role="menuitem" data-m="modo">${DUPLA?'📄 Ver uma página de cada vez':'📖 Ver em página dupla'}</button>
  <button role="menuitem" data-m="primeira">⏮ Ir para a primeira página</button><button role="menuitem" data-m="ultima">⏭ Ir para a última página</button>
- <button role="menuitem" data-m="pdf">⬇️ Descarregar o PDF</button><button role="menuitem" data-m="arquivo">🗂 Todas as edições</button>
+ <button role="menuitem" data-m="pdf">⬇️ Descarregar o PDF</button><button role="menuitem" data-m="arquivo">🗂 Todas as edições</button><button role="menuitem" data-m="jogos">🎮 Jogos</button>
  <button role="menuitem" data-m="acess">♿ Acessibilidade</button><button role="menuitem" data-m="painel">🔐 Painel do professor</button><p class="nota" role="none" style="margin:6px 14px">Participa ${VERSAO}</p>`;
  m.hidden=false;btn.setAttribute('aria-expanded','true');m.querySelector('button').focus();
  m.onclick=async ev=>{const b=ev.target.closest('[data-m]');if(!b)return;fecharMenu();const a=b.dataset.m;
   if(a==='modo'){MODO_PAG=DUPLA?'unica':'dupla';LS.set('p2-modo',MODO_PAG);montarLivro()}
   else if(a==='primeira')irPara(0);else if(a==='ultima')irPara(NP-1);
   else if(a==='pdf'&&ED){const u=await urlMedia(ED.pdf);const x=document.createElement('a');x.href=u;x.download='Reporter-da-Calheta-n'+ED.n+'.pdf';x.target='_blank';x.rel='noopener';document.body.appendChild(x);x.click();x.remove()}
-  else if(a==='arquivo')location.hash='arquivo';else if(a==='acess')location.hash='acessibilidade';else if(a==='painel')location.hash='painel'};
+  else if(a==='arquivo')location.hash='arquivo';else if(a==='jogos')location.hash='jogos';else if(a==='acess')location.hash='acessibilidade';else if(a==='painel')location.hash='painel'};
  setTimeout(()=>document.addEventListener('click',function f(ev){if(!ev.target.closest('#menumais,#bmais')){fecharMenu(true);document.removeEventListener('click',f)}}),0);
 }
 function fecharMenu(semFoco){const m=$('#menumais');if(m.hidden)return false;m.hidden=true;$('#bmais').setAttribute('aria-expanded','false');if(!semFoco)$('#bmais').focus();return true}
@@ -274,6 +275,20 @@ function verAcessibilidade(){ABRIR_N++;
  <p>O jornal online da Escola Básica e Secundária da Calheta procura cumprir o Decreto-Lei n.º 83/2018 (EN 301 549 / WCAG 2.1 nível AA). O estado atual é <b>parcialmente conforme</b>: as páginas do jornal são imagens do PDF, por isso em cada artigo marcado há o texto completo, com o botão <b>Ouvir</b>.</p>
  <ul><li>Teclado: setas para mudar de página, + e − para ampliar, Esc para fechar.</li><li>As animações desligam-se quando o sistema pede “reduzir movimento”.</li><li>O PDF completo pode ser descarregado no menu ⋯.</li></ul>
  <p>Encontrou um problema? Escreva para <a href="mailto:joel.l.cunha@edu.azores.gov.pt">joel.l.cunha@edu.azores.gov.pt</a>.</p><p><a class="btn" href="#">← Voltar ao jornal</a></p></main>`;
+}
+
+/* ---------- jogos (fora das edições) ---------- */
+/* Cada jogo vive na sua pasta em jogos/<id>/ (index.html + capa.svg). Para juntar outro, acrescenta-o aqui. */
+const JOGOS=[
+ {id:'turno-armazem',t:'Turno no Armazém',d:'És operador/a de logística: recebe, arruma, prepara e expede a mercadoria antes de o barco sair das Velas.',de:'Curso de Operador/a de Logística',min:5}
+];
+function verJogos(){ABRIR_N++;
+ $('#app').hidden=true;$('#arquivo').hidden=true;fecharLateral();const p=$('#pagina-info');p.hidden=false;
+ p.innerHTML=`<header class="topo-simples"><a href="#" class="logo">Repórter da Calheta</a></header><main class="arq"><h1>Jogos</h1>
+ <p class="jg-intro">Jogos feitos na escola para jogar no telemóvel ou no computador. Os passatempos de cada edição (sopas de letras, Termo, sudoku, xadrez…) jogam-se dentro do próprio jornal.</p>
+ <div class="jg-g">${JOGOS.map(j=>`<a class="jg-c" href="jogos/${j.id}/"><span class="jg-img"><img alt="" src="jogos/${j.id}/capa.svg?v=${VERSAO}"></span><span class="jg-t"><b>${esc(j.t)}</b><span>${esc(j.d)}</span><small>${esc(j.de)} · ${j.min} min</small><span class="btn sm">Jogar</span></span></a>`).join('')}</div>
+ <p><a class="btn" href="#">← Voltar ao jornal</a></p></main>`;
+ p.scrollTop=0;
 }
 
 /* ---------- barra de ferramentas ---------- */

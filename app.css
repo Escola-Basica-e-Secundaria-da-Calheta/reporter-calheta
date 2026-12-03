@@ -399,3 +399,13 @@ body.no-painel{overflow:auto}
 .zb.icone{transform:none;margin:0;font-size:clamp(10px,calc(var(--pw) * .024),16px);animation:chamaI 2.6s ease-in-out infinite}@keyframes chamaI{50%{transform:scale(1.08)}}
 
 .jnome{all:unset;cursor:pointer;font-weight:800;font-size:1.05rem;border-radius:6px;padding:1px 4px;margin-left:-4px}.jnome span{font-size:.8em;opacity:.45}.jnome:hover,.jnome:focus-visible{background:#fff3c4;outline:2px solid var(--amarelo,#ffd84d)}.jnome:hover span{opacity:1}.jnome-in{font-weight:800;max-width:100%;margin-bottom:4px}
+
+/* página Jogos (2.15) */
+.jg-intro{max-width:62ch;color:var(--cinza);margin:0 0 20px}
+.jg-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:22px;margin-bottom:28px}
+.jg-c{display:flex;flex-direction:column;background:#fff;border-radius:6px;box-shadow:var(--sombra);overflow:hidden;text-decoration:none;color:var(--tinta);transition:transform .2s}
+.jg-c:hover{transform:translateY(-4px)}
+.jg-img{aspect-ratio:16/8;overflow:hidden;background:#e6f0fb}.jg-img img{width:100%;height:100%;object-fit:cover;display:block}
+.jg-t{display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px}.jg-t b{font-size:1.25rem}
+.jg-t small{color:var(--cinza);font-weight:600}.jg-t .btn{align-self:flex-start;margin-top:4px}
+@media(prefers-reduced-motion:reduce){.jg-c{transition:none}.jg-c:hover{transform:none}}
