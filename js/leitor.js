@@ -53,9 +53,9 @@ async function abrirEdicao(n,pag,zid){
  $('#faixa').textContent=modo==='erro'?'Sem ligação ao servidor: as reações e os comentários não ficam guardados. Tenta mais tarde.':e.pub===false?'Rascunho: só os professores veem esta edição.':'Edição de exemplo: as edições verdadeiras aparecem aqui quando forem postas no ar.';
  if(!mesma){
   $('#livro').innerHTML='<div class="carrega"><span class="roda"></span>A abrir o jornal…</div>';
-  IMG.forEach(u=>URL.revokeObjectURL(u));IMG.clear();COR.clear();VISTAS.clear();
+  IMG.forEach(u=>URL.revokeObjectURL(u));IMG.clear();COR.clear();VISTAS.clear();FILA.length=0;
   try{const lib=await pdfLib(),d=await lib.getDocument({url:await urlMedia(e.pdf),disableAutoFetch:false}).promise;if(tk!==ABRIR_N){d.destroy();return}
-   if(DOC)DOC.destroy();DOC=d;DOC_K='';NP=DOC.numPages;const p1=await DOC.getPage(1),vp=p1.getViewport({scale:1});RATIO=vp.height/vp.width;DOC_K=e.n+'|'+e.pdf;if(tk!==ABRIR_N)return}
+   if(DOC)DOC.destroy();DOC=d;IMG.forEach(u=>URL.revokeObjectURL(u));IMG.clear();COR.clear();FILA.length=0;DOC_K='';NP=DOC.numPages;const p1=await DOC.getPage(1),vp=p1.getViewport({scale:1});RATIO=vp.height/vp.width;DOC_K=e.n+'|'+e.pdf;if(tk!==ABRIR_N)return}
   catch(err){console.warn(err);if(tk===ABRIR_N)mostrarErro('Não foi possível abrir o PDF desta edição. Verifica a ligação à internet e tenta outra vez.');return}
   CUR=Math.max(0,Math.min(NP-1,(pag||1)-1));
   carregarInteracoes();
@@ -126,12 +126,15 @@ async function correrFila(){if(aDesenhar)return;aDesenhar=true;
  while(FILA.length){const {i,w,k}=FILA.shift();if(IMG.has(k))continue;try{const u=await desenhar(i,w);IMG.set(k,u);mostrarImg(i,k)}catch(e){console.warn(e)}}
  aDesenhar=false}
 async function desenhar(i,w,tipo){
- const pg=await DOC.getPage(i+1),vp0=pg.getViewport({scale:1}),s=w/vp0.width,vp=pg.getViewport({scale:s});
+ const doc=DOC;if(!doc)throw new Error('sem PDF');
+ const pg=await doc.getPage(i+1),vp0=pg.getViewport({scale:1}),s=w/vp0.width,vp=pg.getViewport({scale:s});
  const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
  await pg.render({canvasContext:x,viewport:vp}).promise;
+ /* entretanto abriu-se outra edição: esta página é do PDF antigo e não pode entrar na nova (2.15.1) */
+ if(doc!==DOC)throw new Error('edição mudou');
  if(!COR.has(i)){try{const p=x.getImageData(Math.round(c.width*.5),Math.round(c.height*.012),1,1).data;COR.set(i,`rgb(${p[0]},${p[1]},${p[2]})`)}catch(e){}}
- const b=await new Promise(ok=>c.toBlob(ok,tipo||'image/jpeg',.9));return URL.createObjectURL(b);
+ const b=await new Promise(ok=>c.toBlob(ok,tipo||'image/jpeg',.9));if(doc!==DOC)throw new Error('edição mudou');return URL.createObjectURL(b);
 }
 function mostrarImg(i,k){
  const u=IMG.get(k);
