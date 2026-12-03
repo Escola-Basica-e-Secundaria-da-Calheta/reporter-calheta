@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.17.0';
+const VERSAO='2.17.1';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.17.1','03/12/2026',['Turno no Armazém mais confortável no telemóvel: margens certas, botão principal sempre à vista em baixo, fases indicadas por números, guia de remessa e caixas compactas, paletes numa fila que desliza com a estante 2×2 visível, encomenda do picking em duas colunas por cima do mapa.','Corrigido: a mensagem de aviso escondida podia tapar o botão «Expedir».']],
  ['2.17.0','03/12/2026',['Tocar no número da página (barra de baixo) abre uma janela com as miniaturas de todas as páginas para escolher para onde ir, em vez de pedir o número. As miniaturas são tão grandes quanto possível para caberem todas no ecrã: num jornal com poucas páginas ficam grandes; com muitas ficam mais pequenas e, no telemóvel, desliza-se.','O botão da grelha abre a mesma janela. Fecha-se com ✕, com Esc ou tocando fora dela.']],
  ['2.16.0','03/12/2026',['Novo tipo de zona: «🎮 Ligação a um jogo». Desenha uma zona numa página, escolhe «Ligação a um jogo» e o jogo (por agora, Turno no Armazém). No jornal aparece o botão «🎮 Jogar», que se arrasta como o «💬 Participa»; pode ter outro texto.','No jogo, «← Voltar ao jornal» regressa à página de onde se veio.']],
  ['2.15.1','03/12/2026',['Corrigido: ao passar de uma edição para outra (por exemplo, do jornal modelo para um rascunho), páginas da edição anterior que ainda estavam a ser desenhadas podiam aparecer no meio da nova. Agora cada página só entra na edição a que pertence.']],
@@ -152,7 +153,7 @@ const AJUDA_SERVIDOR='A sessão não está a chegar ao servidor. Quase sempre é
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.17.0');
+  await loadScript('lib/supabase.js?v=2.17.1');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -167,7 +168,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.17.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.17.1');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}

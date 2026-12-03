@@ -30,7 +30,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sea);outline-of
 /* intro */
 .hero{position:relative;height:clamp(220px,38vw,340px);background:var(--sea2)}
 .hero svg{position:absolute;inset:0;width:100%;height:100%}
-.intro{padding:26px 0 40px}
+.intro{padding-block:26px 40px}
 .intro p.lead{font-size:18px;max-width:62ch;margin:0 0 18px}
 .how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 22px;padding:0;list-style:none}
 .how li{border-top:5px solid var(--kraft);background:var(--card);padding:10px 12px;border-radius:0 0 8px 8px;box-shadow:0 1px 0 var(--line)}
@@ -43,6 +43,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sea);outline-of
 .hudin{display:flex;align-items:center;gap:12px;padding-block:8px;flex-wrap:wrap}
 .steps{display:flex;gap:4px;margin:0;padding:0;list-style:none;flex:1 1 300px}
 .steps li{flex:1;font-size:13px;font-weight:600;text-align:center;padding:6px 2px;border-radius:6px;background:var(--sea2);color:var(--mute)}
+.steps i{font-style:normal;display:none}
 .steps li.on{background:var(--sea);color:#fff}.steps li.done{background:var(--kraft);color:#2b1a08}
 .meter{display:flex;gap:14px;align-items:baseline;white-space:nowrap}
 .meter span{font-size:13px;color:var(--mute)}.meter b{font-size:22px;font-variant-numeric:tabular-nums}
@@ -117,9 +118,45 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}tr.
 .tips{padding-left:20px}.tips li{margin:4px 0}
 .top{padding-left:24px}.top li{padding:3px 0;font-variant-numeric:tabular-nums}.top li.me{font-weight:800;color:var(--sea)}
 .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,120px);max-width:min(92vw,520px);padding:12px 18px;border-radius:10px;color:#fff;font-weight:600;transition:transform .25s;z-index:9;text-align:center}
-.toast.show{transform:translate(-50%,0)}.toast.ok{background:var(--ok)}.toast.bad{background:var(--bad)}
+.toast{pointer-events:none;opacity:0;transition:transform .25s,opacity .25s}.toast.show{transform:translate(-50%,0);opacity:1}.toast.ok{background:var(--ok)}.toast.bad{background:var(--bad)}
 @media(max-width:760px){.two,.pick{grid-template-columns:minmax(0,1fr)}.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.lots{grid-template-columns:minmax(0,1fr)}.rack{grid-template-columns:minmax(0,1fr)}.zone{min-height:84px}.steps li{font-size:13px}.slot span{font-size:13px;word-break:break-word}.meter b{font-size:19px}}
+/* telemóvel: tudo o que se joga cabe perto do polegar, ação principal sempre à vista */
+@media(max-width:600px){
+ .hero{height:180px}.intro{padding-block:18px 28px}h1{font-size:40px}.intro p.lead{font-size:16px;margin-bottom:14px}
+ .how{gap:6px;margin-bottom:16px}.how li{padding:8px 10px}.how b{font-size:15px}.how span{font-size:13px;line-height:1.3;display:block}
+ .startrow input,.startrow .btn{width:100%}
+ .hudin{gap:6px;padding-block:6px}.steps{flex-basis:100%}
+ .steps li{display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 2px}
+ .steps i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.08);font-weight:800}
+ .steps li span{display:none}.steps li.on{flex:2.4}.steps li.on span{display:inline}
+ .meter{width:100%;justify-content:space-between}
+ #delta{top:62px}
+ #stage{padding-block:14px 110px}h2{font-size:32px;margin-bottom:4px}.lead{font-size:15px;margin-bottom:12px}
+ .act{position:fixed;left:0;right:0;bottom:0;z-index:6;margin:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:2px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+ .act .btn{flex:1;white-space:nowrap;padding-inline:12px;font-size:16px;justify-content:center}.act:has(> .btn[hidden]:only-child){display:none}
+ .toast{bottom:84px}
+ /* receção: guia compacta em duas colunas, caixas lado a lado */
+ .two{gap:12px}.doc{padding:0 10px 8px}.doch{padding:8px 0;font-size:15px}
+ .doc table{font-size:14px}.doc td{padding:5px 0}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .card{grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:8px;padding:8px 10px}
+ .card .ic{grid-row:span 3;width:28px;height:28px}.card .cn{font-size:14px;line-height:1.2}.card .cq{font-size:17px;line-height:1.1}.card .cs{font-size:13px}
+ .card .why{grid-column:1/-1}.card.dmg::after{width:20px;height:20px;top:6px;right:6px}
+ .card.flag::before{bottom:auto;top:6px;right:6px}
+ /* armazenagem: paletes numa fila que desliza, estante 2×2 sempre à vista */
+ .pals{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -14px 12px;padding:2px 14px 6px}
+ .pal{flex:none;scroll-snap-align:start;padding:6px 10px}.pal span{font-size:14px;line-height:1.25}
+ .rack{grid-template-columns:repeat(2,minmax(0,1fr))}.zone{min-height:118px;padding:9px}.zone b{font-size:16px;line-height:1.15}
+ .q{margin-top:14px;padding:12px}.lot{padding:8px 10px}
+ /* picking: encomenda em grelha compacta por cima do mapa */
+ .pick{gap:10px}.order ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+ .order li{font-size:14px;padding:5px 0;gap:6px;line-height:1.2}
+ .map{padding:6px;gap:6px}.aisle{grid-template-columns:18px repeat(4,minmax(0,1fr));gap:4px}.al{font-size:20px}
+ .slot{min-height:76px;padding:4px 2px}.slot .ic{width:24px;height:24px}
+ /* expedição */
+ .opts{gap:6px}.opt{padding:8px 11px}.opt.box{min-width:0;flex:1}.ship h3{margin:14px 0 6px}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -203,7 +240,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}tr.
 
 <section id="game" hidden>
   <div class="hud"><div class="wrap hudin">
-    <ol class="steps"><li>Receção</li><li>Armazenagem</li><li>Picking</li><li>Expedição</li></ol>
+    <ol class="steps"><li><i>1</i><span>Receção</span></li><li><i>2</i><span>Armazenagem</span></li><li><i>3</i><span>Picking</span></li><li><i>4</i><span>Expedição</span></li></ol>
     <div class="meter"><div id="clockbox"><span>Barco parte em </span><b id="clock">5:00</b></div><div><span>Pontos </span><b id="score">0</b></div></div>
     <div id="delta"></div>
   </div></div>
