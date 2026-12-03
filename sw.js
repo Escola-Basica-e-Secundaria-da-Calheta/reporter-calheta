@@ -1,5 +1,5 @@
 /* Repórter da Calheta · Participa 2.0 — service worker (rede primeiro; sem rede, usa a cópia guardada) */
-const CACHE='participa2-v2151';
+const CACHE='participa2-v2160';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html'])).catch(()=>{}));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>(k.startsWith('participa2-')||k==='participa-v165')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;

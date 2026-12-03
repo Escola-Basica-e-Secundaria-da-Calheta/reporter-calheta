@@ -141,7 +141,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}tr.
 </svg>
 
 <div class="hz"></div>
-<nav class="volta"><a href="../../#jogos">← Jogos do Repórter da Calheta</a></nav>
+<nav class="volta"><a href="../../#jogos" id="volta">← Jogos do Repórter da Calheta</a></nav>
 
 <section id="intro">
   <div class="hero">
@@ -437,6 +437,8 @@ function end(late){
 }
 
 $('#start').onclick=start;
+/* vindo de uma página do jornal (botão «🎮 Jogar»), «Voltar» regressa a essa página */
+try{const r=sessionStorage.getItem('volta-jornal');if(r&&/^(\?[\w=&]*)?#n\d+\/p\d+$/.test(r)){const v=$('#volta');v.textContent='← Voltar ao jornal';v.href='../../'+r}}catch(e){}
 $('#nome').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
 }
 </script>

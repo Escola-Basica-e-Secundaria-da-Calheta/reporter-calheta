@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.15.1';
+const VERSAO='2.16.0';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.16.0','03/12/2026',['Novo tipo de zona: «🎮 Ligação a um jogo». Desenha uma zona numa página, escolhe «Ligação a um jogo» e o jogo (por agora, Turno no Armazém). No jornal aparece o botão «🎮 Jogar», que se arrasta como o «💬 Participa»; pode ter outro texto.','No jogo, «← Voltar ao jornal» regressa à página de onde se veio.']],
  ['2.15.1','03/12/2026',['Corrigido: ao passar de uma edição para outra (por exemplo, do jornal modelo para um rascunho), páginas da edição anterior que ainda estavam a ser desenhadas podiam aparecer no meio da nova. Agora cada página só entra na edição a que pertence.']],
  ['2.15.0','03/12/2026',['Nova página «Jogos» (no topo, ao lado de Edições, e no menu ⋯): jogos que não pertencem a nenhuma edição.','Primeiro jogo: «Turno no Armazém», do Curso de Operador/a de Logística. Receção com a guia de remessa, armazenagem (câmara fria, níveis, perigosos e regra FEFO), picking contra o relógio e expedição para as ilhas. No fim mostra dicas sobre os erros e um ranking (guardado em cada aparelho).']],
  ['2.14.0','02/12/2026',['Sopas de letras (e sudokus) feitas fora da app: põe a imagem no Canva; ao carregar o PDF, a app reconhece que é um jogo, cria a zona e lê sozinha as letras da imagem. Só tens de escrever as palavras (uma por linha, ou separadas por · ou vírgulas).','A app confirma se todas as palavras estão na grelha, pode corrigir letras mal lidas com as palavras e mostra a solução («👁 Ver a solução», que se pode descarregar em PNG).','Botão «🔍 Ler as letras da imagem» (ou «os números», no sudoku) em qualquer zona de jogo. Na primeira vez descarrega o leitor de letras (cerca de 11 MB).','No jornal, a lista de palavras da sopa mostra-as como foram escritas (ex.: «JINGLE BELLS»).']],
@@ -65,7 +66,7 @@ function aviso(t,tipo){let el=$('#aviso');if(!el){el=document.createElement('div
 const EMOJIS=[['adoro','❤️','Adoro'],['palmas','👏','Parabéns'],['riso','😂','Divertido'],['uau','😮','Uau'],['fogo','🔥','Incrível'],['top','👍','Gosto']];
 /* Animações predefinidas para títulos e outras zonas */
 const ANIMS=[['surgir','Surgir de baixo'],['maquina','Máquina de escrever (da esquerda)'],['zoom','Aproximar com salto'],['deslizar','Deslizar da esquerda'],['brilho','Brilho a passar (repete)'],['pulsar','Pulsar (repete)'],['balanco','Balançar'],['neon','Néon (repete)']];
-const TIPOS_ZONA={artigo:'Artigo',imagem:'Imagem (ampliar)',sondagem:'Sondagem / pergunta',jogo:'Jogo',animacao:'Animação',media:'Áudio / vídeo',galeria:'Galeria de fotos'};
+const TIPOS_ZONA={artigo:'Artigo',imagem:'Imagem (ampliar)',sondagem:'Sondagem / pergunta',jogo:'Jogo',animacao:'Animação',media:'Áudio / vídeo',galeria:'Galeria de fotos',ligjogo:'Ligação a um jogo'};
 
 /* ======== Fotos, PDFs e áudios no modo demonstração (IndexedDB) ======== */
 const idb={h:null,mem:new Map(),
@@ -150,7 +151,7 @@ const AJUDA_SERVIDOR='A sessão não está a chegar ao servidor. Quase sempre é
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.15.1');
+  await loadScript('lib/supabase.js?v=2.16.0');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -165,7 +166,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.15.1');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.16.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}

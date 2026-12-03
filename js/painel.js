@@ -50,7 +50,7 @@ function ecraLogin(){
 }
 
 /* ======================= EDIÇÕES ======================= */
-function resumoZonas(e){const c={};(e.zonas||[]).forEach(z=>c[z.t]=(c[z.t]||0)+1);return Object.entries(c).map(([t,n])=>`${n} ${({artigo:n===1?'artigo':'artigos',sondagem:n===1?'sondagem':'sondagens',jogo:n===1?'jogo':'jogos',animacao:n===1?'animação':'animações',media:'áudio/vídeo',imagem:n===1?'imagem':'imagens',galeria:n===1?'galeria':'galerias'})[t]||t}`).join(' · ')||'sem zonas marcadas'}
+function resumoZonas(e){const c={};(e.zonas||[]).forEach(z=>c[z.t]=(c[z.t]||0)+1);return Object.entries(c).map(([t,n])=>`${n} ${({artigo:n===1?'artigo':'artigos',sondagem:n===1?'sondagem':'sondagens',jogo:n===1?'jogo':'jogos',animacao:n===1?'animação':'animações',media:'áudio/vídeo',imagem:n===1?'imagem':'imagens',galeria:n===1?'galeria':'galerias',ligjogo:n===1?'ligação a jogo':'ligações a jogos'})[t]||t}`).join(' · ')||'sem zonas marcadas'}
 function pEdicoes(){
  const l=PEDS.slice().sort((a,b)=>b.n-a.n);
  pane().innerHTML=`<div class="pp-cab"><div><h2>Edições</h2><p class="nota">Carrega o PDF exportado do Canva (<b>PDF Padrão</b>, com o texto como texto). Depois marcas as zonas à mão (artigos, sondagens, jogos, animações) e pões no ar. Os jogos criados no separador Jogos ligam-se sozinhos.</p></div>
@@ -325,13 +325,13 @@ async function irPag(n){
  EZ.bgUrl=c.toDataURL('image/jpeg',.85);
  desenharZonasEd();ladoEd();ligarRato();
 }
-const ICONE={artigo:'📰',imagem:'🔍',sondagem:'🗳️',jogo:'🧩',animacao:'✨',media:'🎧',galeria:'📷'};
-const ICONICOS=['artigo','galeria'];/* tipos que são só um ícone arrastável */
+const ICONE={artigo:'📰',imagem:'🔍',sondagem:'🗳️',jogo:'🧩',animacao:'✨',media:'🎧',galeria:'📷',ligjogo:'🎮'};
+const ICONICOS=['artigo','galeria','ligjogo'];/* tipos que são só um ícone arrastável */
 function desenharZonasEd(){
  const pg=$('#ezpg');if(!pg)return;pg.querySelectorAll('.ezz,.eztb').forEach(x=>x.remove());
  const fsz=Math.max(10,Math.min(16,pg.clientWidth*.024));
  EZ.e.zonas.filter(z=>z.p===EZ.pag).forEach(z=>{
-  if(z.icone){const d=document.createElement('div');d.className='ezz ezic t-'+z.t+(EZ.sel===z?' sel':'');d.dataset.id=z.id;d.style.cssText=`left:${pct(z.r[0])};top:${pct(z.r[1])};font-size:${fsz}px`;d.title=z.ti||TIPOS_ZONA[z.t];d.innerHTML=z.t==='galeria'?`📷 Galeria de fotos${(z.fotos||[]).length?' · '+z.fotos.length:''}`:'💬 Participa';pg.appendChild(d);
+  if(z.icone){const d=document.createElement('div');d.className='ezz ezic t-'+z.t+(EZ.sel===z?' sel':'');d.dataset.id=z.id;d.style.cssText=`left:${pct(z.r[0])};top:${pct(z.r[1])};font-size:${fsz}px`;d.title=z.ti||TIPOS_ZONA[z.t];d.innerHTML=z.t==='galeria'?`📷 Galeria de fotos${(z.fotos||[]).length?' · '+z.fotos.length:''}`:z.t==='ligjogo'?`🎮 Jogar: ${esc(z.ti||nomeJogo(z.jg))}`:'💬 Participa';pg.appendChild(d);
    /* o tamanho guardado é o do ícone, para não sair da página ao arrastar */
    const w=d.offsetWidth/pg.clientWidth,h=d.offsetHeight/pg.clientHeight;if(w&&h&&(Math.abs(z.r[2]-w)>.002||Math.abs(z.r[3]-h)>.002))z.r=[Math.min(z.r[0],1-w),Math.min(z.r[1],1-h),w,h].map(v=>Math.round(v*10000)/10000);
    if(z.tb&&z.anim){const t=document.createElement('div');t.className='eztb an';t.dataset.id=z.id;t.style.cssText=`left:${pct(z.tb[0])};top:${pct(z.tb[1])};width:${pct(z.tb[2])};height:${pct(z.tb[3])}`;t.title='Caixa do título';pg.appendChild(t)}
@@ -408,12 +408,15 @@ function ladoEd(){
   L.onclick=ev=>{if(ev.target.closest('#ezdett'))return detetarPagina(true);if(ev.target.closest('#ezicones')){let n=0;EZ.e.zonas.forEach(q=>{if(q.t==='artigo'&&!q.icone){paraIcone(q);n++}});aviso(n+(n===1?' artigo passou':' artigos passaram')+' a ícone. Arrasta cada um para onde não tape nada.');sujo();desenharZonasEd();ladoEd();return}
    if(ev.target.closest('#ezauto')){const n=EZ.e.zonas.length;EZ.e.zonas=EZ.e.zonas.filter(q=>!(q.p===EZ.pag&&q.auto&&q.t==='imagem'));aviso('Apaguei '+(n-EZ.e.zonas.length)+' imagens detetadas nesta página.');sujo();contarMini();desenharZonasEd();ladoEd();return}const a=ev.target.closest('[data-anim]');if(a)return animCanva(a.dataset.anim,a);const b=ev.target.closest('[data-sel]');if(b){EZ.sel=EZ.e.zonas.find(q=>q.id===b.dataset.sel);desenharZonasEd();ladoEd()}};L.oninput=null;L.onchange=null;return}
  const opt=(arr,v)=>arr.map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('');
- const escolha=EZ.nova===z?`<div class="ezesc"><b>O que é esta zona?</b><div class="ezesc-b">${[['artigo','📰','Artigo'],['imagem','🔍','Imagem (ampliar)'],['animacao','✨','Só animação'],['sondagem','🗳️','Sondagem'],['jogo','🧩','Jogo'],['media','🎧','Áudio / vídeo'],['galeria','📷','Galeria de fotos']].map(([t,i,n])=>`<button class="btn sm${z.t===t?' pri':''}" data-tipo="${t}">${i} ${n}</button>`).join('')}</div></div>`:'';
+ const escolha=EZ.nova===z?`<div class="ezesc"><b>O que é esta zona?</b><div class="ezesc-b">${[['artigo','📰','Artigo'],['imagem','🔍','Imagem (ampliar)'],['animacao','✨','Só animação'],['sondagem','🗳️','Sondagem'],['jogo','🧩','Jogo'],['media','🎧','Áudio / vídeo'],['galeria','📷','Galeria de fotos'],['ligjogo','🎮','Ligação a um jogo']].map(([t,i,n])=>`<button class="btn sm${z.t===t?' pri':''}" data-tipo="${t}">${i} ${n}</button>`).join('')}</div></div>`:'';
  let h=escolha+`<div class="ezl-top"><h3>${ICONE[z.t]} ${TIPOS_ZONA[z.t]}</h3><button class="btn sm ic" data-acao="fechar" aria-label="Fechar">✕</button></div>
  <label>Tipo de zona</label><select class="campo" data-k="t">${opt(Object.entries(TIPOS_ZONA),z.t)}</select>`;
  if(z.t==='imagem')h+=`<label>Legenda <small>(opcional, aparece por baixo da imagem ampliada)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}"><p class="nota">No jornal online, tocar nesta zona abre a imagem ampliada num modal. Ajusta a zona aos limites da imagem.</p>
   <fieldset><legend>Versão em alta qualidade</legend>${z.hq?`<img data-src="${esc(z.hq)}" alt="" style="width:100%;border-radius:8px;background:#eee"><div class="acoes"><button class="btn sm" data-acao="hq">Trocar</button><button class="btn sm perigo" data-acao="semhq">Tirar</button></div>`:`<p class="nota">Por defeito a imagem ampliada vem do PDF. Para mais qualidade, carrega aqui a foto original: é essa que aparece ao ampliar.</p><button class="btn sm" data-acao="hq">＋ Carregar a foto original</button>`}</fieldset>`;
  if(z.t==='artigo'||z.t==='media')h+=`<label>Título</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
+ if(z.t==='ligjogo')h+=`<label>Jogo</label><select class="campo" data-k="jg">${opt(JOGOS.map(j=>[j.id,j.t]),z.jg)}</select>
+  <label>Texto do botão <small>(opcional; por defeito «🎮 Jogar: nome do jogo»)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}" placeholder="${esc(nomeJogo(z.jg))}">
+  <p class="nota">No jornal online aparece o botão <b>🎮 Jogar</b> onde o puseres (arrasta-o na página, para não tapar nada). Tocar nele abre o jogo; no jogo, «← Voltar» regressa a esta página do jornal. Os jogos disponíveis são os da página <a href="#jogos" target="_blank">Jogos</a>.</p>`;
  if(z.t==='galeria')h+=`<label>Título <small>(opcional, aparece por cima das fotos)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}" placeholder="Ex.: Dia Europeu das Línguas">
   <p class="nota">No jornal online aparece o botão <b>📷 Galeria de fotos</b> onde o puseres (arrasta-o na página). Tocar nele abre as fotos em grande, para passar uma a uma.</p>
   <fieldset><legend>📷 Fotos da galeria</legend><div class="ezfotos">${(z.fotos||[]).map((f,i)=>`<div class="ezf"><img data-src="${esc(f.m||f.u)}" alt=""><input class="campo" data-leg="${i}" value="${esc(f.l||'')}" placeholder="Legenda"><button class="btn sm ic" data-tirarf="${i}" aria-label="Tirar a foto">✕</button></div>`).join('')}</div>
@@ -467,7 +470,8 @@ function ladoEd(){
   if(k==='gl'||k==='gw'){const i=$('#sopainfo');if(i)i.innerHTML=infoSopa(z)}
   sujo()};
  L.onchange=ev=>{const el=ev.target,k=el.dataset.k;if(!k)return;
-  if(k==='t'){z.t=el.value;voltaArtigo(z);if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'&&!z.fotos)z.fotos=[];if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
+  if(k==='t'){z.t=el.value;voltaArtigo(z);if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'&&!z.fotos)z.fotos=[];if(z.t==='ligjogo'&&!z.jg)z.jg=JOGOS[0].id;if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'&&!z.a)z.a='surgir';if(z.t==='sondagem'&&!z.q)z.q='';sujo();desenharZonasEd();return ladoEd()}
+  if(k==='jg'){z.jg=el.value;sujo();desenharZonasEd();ladoEd();return}
   if(k==='anim'||k==='a'||k==='j'){z[k]=el.value||undefined;if(k==='j'){z.g={area:[0,0,1,1]};if(z[k]==='termo')z.g.n=6;}sujo();desenharZonasEd();ladoEd();if(k==='a')preverAnim(z);if(k==='anim'&&z.anim&&z.tb)preverAnim(z);return}
   if(k==='aberta'){z.aberta=el.checked;sujo()}
   if(k==='icone'){if(el.checked)paraIcone(z);else{if(z.area)z.r=z.area;delete z.icone}sujo();desenharZonasEd()}
@@ -475,7 +479,7 @@ function ladoEd(){
   if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);if(!z.imgApp)z.g.area=[0,0,1,1];z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
   if(k==='gd'||k==='yt'||k==='tw')ladoEd()};
  L.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const a=b.dataset.acao;
-  if(b.dataset.tipo){z.t=b.dataset.tipo;if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'){if(!z.fotos)z.fotos=[];if(/^(artigo|zona)(-\d+)?$/.test(z.id))z.id=novoId('galeria');EZ.nova=null}if(z.t==='imagem'){(EZ.bak=EZ.bak||new Map).set(z,{ti:z.ti,tx:z.tx,tb:z.tb});z.ti='';delete z.tx;delete z.tb}voltaArtigo(z);if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
+  if(b.dataset.tipo){z.t=b.dataset.tipo;if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'){if(!z.fotos)z.fotos=[];if(/^(artigo|zona)(-\d+)?$/.test(z.id))z.id=novoId('galeria');EZ.nova=null}if(z.t==='ligjogo'){if(!z.jg)z.jg=JOGOS[0].id;if(/^(artigo|zona)(-\d+)?$/.test(z.id))z.id=novoId('jogo-'+z.jg);EZ.nova=null}if(z.t==='imagem'){(EZ.bak=EZ.bak||new Map).set(z,{ti:z.ti,tx:z.tx,tb:z.tb});z.ti='';delete z.tx;delete z.tb}voltaArtigo(z);if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
   if(b.dataset.tirarf!=null){z.fotos.splice(+b.dataset.tirarf,1);sujo();desenharZonasEd();return ladoEd()}
   if(a==='fechar'){EZ.sel=null;desenharZonasEd();return ladoEd()}
   if(a==='apagar'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Tocar outra vez para apagar';return}EZ.e.zonas=EZ.e.zonas.filter(q=>q!==z);EZ.sel=null;sujo();contarMini();desenharZonasEd();return ladoEd()}
