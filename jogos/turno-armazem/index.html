@@ -2,7 +2,7 @@
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Turno no Armazém · Repórter da Calheta</title>
 <link rel="icon" href="../../icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,17 +13,19 @@
    PICTURE: armazém no cais das Velas com camião, navio de contentores e a ilha ao fundo
    COLOUR and TYPE: branco, azul-mar #0b63c4, cartão #d39b5f, amarelo de segurança; letras stencil de caixote
    LAYOUT: barra de turno fixa (fases, relógio do barco, pontos), uma fase de cada vez numa coluna */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15181c,#f1f0ec);--mute:light-dark(#5b6168,#a5abb2);--card:light-dark(#ffffff,#1c2025);--line:light-dark(#e2ddd3,#30353c);--sea:#0b63c4;--sea2:light-dark(#e6f0fb,#14263d);--kraft:#d39b5f;--hz:#ffc72c;--ok:#1e9e5a;--bad:#d93a2b}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15181c,#f1f0ec);--mute:light-dark(#5b6168,#a5abb2);--card:light-dark(#ffffff,#1c2025);--line:light-dark(#e2ddd3,#30353c);--sea:#0b63c4;--sea-ink:light-dark(#0b63c4,#7ab3f5);--sea2:light-dark(#e6f0fb,#14263d);--kraft:#d39b5f;--hz:#ffc72c;--ok:#1e9e5a;--bad:#d93a2b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Safari < 17.5 e outros sem light-dark(): fica no tema claro em vez de cores inválidas */
+@supports not (color:light-dark(#000,#fff)){:root,:root[data-theme]{color-scheme:light;--bg:#ffffff;--ink:#15181c;--mute:#5b6168;--card:#ffffff;--line:#e2ddd3;--sea2:#e6f0fb;--sea-ink:#0b63c4}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:"Big Shoulders Stencil Display",Impact,sans-serif;font-weight:800;line-height:1.05;margin:0 0 .3em;text-wrap:balance}
 h1{font-size:clamp(40px,8vw,64px)}h2{font-size:clamp(32px,5vw,44px)}h3{font-size:17px;margin:18px 0 8px}
-.volta{background:#15181c;padding:8px max(4vw,14px)}.volta a{color:#fff;font-weight:600;text-decoration:none;font-size:15px}.volta a:hover{text-decoration:underline}
-.btn.sec{background:transparent;color:var(--sea);border:2px solid var(--sea);text-decoration:none;display:inline-flex;align-items:center}
+.volta{background:#15181c;padding:8px max(4vw,14px,env(safe-area-inset-right)) 8px max(4vw,14px,env(safe-area-inset-left))}.volta a{color:#fff;font-weight:600;text-decoration:none;font-size:15px}.volta a:hover{text-decoration:underline}
+.btn.sec{background:transparent;color:var(--sea-ink);border:2px solid var(--sea-ink);text-decoration:none;display:inline-flex;align-items:center}
 .hz{height:10px;background:repeating-linear-gradient(-45deg,var(--hz) 0 14px,#15181c 14px 28px)}
-.wrap{max-width:1040px;margin:0 auto;padding:0 max(4vw,14px)}
-button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(4vw,14px,env(safe-area-inset-right)) 0 max(4vw,14px,env(safe-area-inset-left))}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
 .btn{background:var(--sea);color:#fff;border:0;border-radius:10px;padding:14px 26px;font-weight:800;font-size:17px;min-height:48px}
 .btn:hover{filter:brightness(1.1)}
@@ -66,12 +68,12 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}tr.
 .card.dmg{background:light-dark(#fff4ec,#2a1c14)}.card.dmg .cs{color:var(--bad);font-weight:600}
 .card.dmg::after{content:"";position:absolute;right:10px;top:10px;width:28px;height:28px;background:linear-gradient(135deg,transparent 45%,var(--bad) 45% 55%,transparent 55%),linear-gradient(45deg,transparent 45%,var(--bad) 45% 55%,transparent 55%);opacity:.6}
 .card.flag{border-color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
-.card.flag::before{content:"Rejeitar";position:absolute;right:8px;bottom:8px;font-size:13px;font-weight:800;color:#fff;background:var(--bad);padding:1px 6px;border-radius:4px}
+.card.flag::before{content:"Rejeitar";position:absolute;right:8px;top:8px;font-size:13px;font-weight:800;color:#fff;background:var(--bad);padding:1px 6px;border-radius:4px}
 .card:disabled{cursor:default}
 .card.right{border-color:var(--ok);box-shadow:inset 0 0 0 2px var(--ok)}.card.right::before{content:"Bem visto";background:var(--ok)}
 .card.wrong::before{content:"Estava bem"}.card.missed{border-color:var(--hz);box-shadow:inset 0 0 0 2px var(--hz)}
 .why{font-size:13px;font-weight:800;color:var(--bad)}
-.act{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+.act{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}.act[hidden]{display:none}
 /* armazenagem */
 .pals{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .pal{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 12px;min-height:48px;text-align:left}
@@ -116,8 +118,8 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}tr.
 .big small{font-size:20px;font-weight:600;color:var(--mute)}
 .rank{display:inline-block;background:var(--hz);color:#15181c;font-weight:800;padding:4px 12px;border-radius:6px;margin:6px 0 10px}
 .tips{padding-left:20px}.tips li{margin:4px 0}
-.top{padding-left:24px}.top li{padding:3px 0;font-variant-numeric:tabular-nums}.top li.me{font-weight:800;color:var(--sea)}
-.toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,120px);max-width:min(92vw,520px);padding:12px 18px;border-radius:10px;color:#fff;font-weight:600;transition:transform .25s;z-index:9;text-align:center}
+.top{padding-left:24px}.top li{padding:3px 0;font-variant-numeric:tabular-nums}.top li.me{font-weight:800;color:var(--sea-ink)}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,120px);max-width:min(92vw,520px);padding:12px 18px;border-radius:10px;color:#fff;font-weight:600;transition:transform .25s;z-index:9;text-align:center}
 .toast{pointer-events:none;opacity:0;transition:transform .25s,opacity .25s}.toast.show{transform:translate(-50%,0);opacity:1}.toast.ok{background:var(--ok)}.toast.bad{background:var(--bad)}
 @media(max-width:760px){.two,.pick{grid-template-columns:minmax(0,1fr)}.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.lots{grid-template-columns:minmax(0,1fr)}.rack{grid-template-columns:minmax(0,1fr)}.zone{min-height:84px}.steps li{font-size:13px}.slot span{font-size:13px;word-break:break-word}.meter b{font-size:19px}}
@@ -132,10 +134,10 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}tr.
  .steps li span{display:none}.steps li.on{flex:2.4}.steps li.on span{display:inline}
  .meter{width:100%;justify-content:space-between}
  #delta{top:62px}
- #stage{padding-block:14px 110px}h2{font-size:32px;margin-bottom:4px}.lead{font-size:15px;margin-bottom:12px}
- .act{position:fixed;left:0;right:0;bottom:0;z-index:6;margin:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:2px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.08)}
- .act .btn{flex:1;white-space:nowrap;padding-inline:12px;font-size:16px;justify-content:center}.act:has(> .btn[hidden]:only-child){display:none}
- .toast{bottom:84px}
+ #stage{padding-block:14px calc(110px + env(safe-area-inset-bottom))}h2{font-size:32px;margin-bottom:4px}.lead{font-size:15px;margin-bottom:12px}
+ .act{position:fixed;left:0;right:0;bottom:0;z-index:6;margin:0;padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:var(--card);border-top:2px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+ .act .btn{flex:1;white-space:nowrap;padding-inline:12px;font-size:16px;justify-content:center}
+ .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
  /* receção: guia compacta em duas colunas, caixas lado a lado */
  .two{gap:12px}.doc{padding:0 10px 8px}.doch{padding:8px 0;font-size:15px}
  .doc table{font-size:14px}.doc td{padding:5px 0}
@@ -143,7 +145,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}tr.
  .card{grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:8px;padding:8px 10px}
  .card .ic{grid-row:span 3;width:28px;height:28px}.card .cn{font-size:14px;line-height:1.2}.card .cq{font-size:17px;line-height:1.1}.card .cs{font-size:13px}
  .card .why{grid-column:1/-1}.card.dmg::after{width:20px;height:20px;top:6px;right:6px}
- .card.flag::before{bottom:auto;top:6px;right:6px}
+ .card.flag::before{top:-11px;right:6px}
  /* armazenagem: paletes numa fila que desliza, estante 2×2 sempre à vista */
  .pals{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -14px 12px;padding:2px 14px 6px}
  .pal{flex:none;scroll-snap-align:start;padding:6px 10px}.pal span{font-size:14px;line-height:1.25}
@@ -157,6 +159,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}tr.
  /* expedição */
  .opts{gap:6px}.opt{padding:8px 11px}.opt.box{min-width:0;flex:1}.ship h3{margin:14px 0 6px}
 }
+@media(max-width:340px){.aisle{gap:3px}.slot{padding-inline:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -314,7 +317,7 @@ function add(p,lesson){
  const d=$('#delta');d.textContent=(p>0?'+':'')+p;d.style.color=p>0?'var(--ok)':'var(--bad)';d.classList.remove('go');void d.offsetWidth;d.classList.add('go');
 }
 function toast(msg,ok){const t=$('#toast');t.textContent=msg;t.className='toast show '+(ok?'ok':'bad');clearTimeout(toast.h);toast.h=setTimeout(()=>t.className='toast',2600)}
-function top(){window.scrollTo({top:0,behavior:'smooth'})}
+function top(){window.scrollTo({top:0,behavior:'smooth'});clearTimeout(toast.h);$('#toast').className='toast'}
 
 function start(){
  S={id:Date.now(),t:300,score:0,phase:0,lessons:new Set(),over:false,name:($('#nome').value.trim()||'Operador/a').slice(0,20)};
@@ -348,7 +351,7 @@ function ph1(){
    if(c.err)b.insertAdjacentHTML('beforeend',`<span class="why">${{qtd:'Quantidade errada',dano:'Danificada',extra:'Não está na guia'}[c.err]}</span>`);
   });
   add(pts);toast(`Encontraste ${ok} de 3 problemas`,ok===3);
-  const b=$('#go');b.textContent='Seguinte: armazenagem';b.onclick=ph2;
+  const b=$('#go'),t1=Date.now();b.textContent='Seguinte: armazenagem';b.onclick=()=>{if(Date.now()-t1>500)ph2()};
  };
 }
 
@@ -359,18 +362,19 @@ function ph2(){
  pal=shuf([...pal,...shuf(K.filter(k=>!pal.includes(k))).slice(0,2)]);
  let sel=null,done=0;
  stage.innerHTML=`<h2>Armazenagem</h2><p class="lead">Toca numa palete e depois na zona do armazém onde ela deve ficar.</p>
- <div class="pals">${pal.map((k,i)=>`<button class="pal" data-i="${i}">${ic(k,30)}<span>${PR[k].n}<br><small>Palete de ${PR[k].kg}</small></span></button>`).join('')}</div>
+ <div class="pals">${pal.map((k,i)=>`<button class="pal" data-i="${i}" aria-pressed="false">${ic(k,30)}<span>${PR[k].n}<br><small>Palete de ${PR[k].kg}</small></span></button>`).join('')}</div>
  <div class="rack">${zs.map(z=>`<button class="zone z-${z}" data-z="${z}"><b>${ZN[z]}</b><small>${ZD[z]}</small><span class="slots"></span></button>`).join('')}</div>
  <div id="fefo"></div>`;
  const pb=[...stage.querySelectorAll('.pal')];
- pb.forEach(b=>b.onclick=()=>{if(b.classList.contains('done'))return;pb.forEach(x=>x.classList.remove('sel'));b.classList.add('sel');sel=+b.dataset.i});
+ pb.forEach(b=>b.onclick=()=>{if(b.classList.contains('done'))return;pb.forEach(x=>{x.classList.remove('sel');x.setAttribute('aria-pressed','false')});b.classList.add('sel');b.setAttribute('aria-pressed','true');sel=+b.dataset.i});
  stage.querySelectorAll('.zone').forEach(zb=>zb.onclick=()=>{
+  if(done===pal.length)return;
   if(sel===null){toast('Escolhe primeiro uma palete',false);return}
   const k=pal[sel],ok=PR[k].z===zb.dataset.z;
   add(ok?50:-30,ok?null:'z_'+PR[k].z);
   toast(ok?'Bem arrumado!':`${PR[k].n} vai para: ${ZN[PR[k].z]}`,ok);
   stage.querySelector(`.zone[data-z="${PR[k].z}"] .slots`).insertAdjacentHTML('beforeend',ic(k,26));
-  pb[sel].classList.remove('sel');pb[sel].classList.add('done');sel=null;
+  pb[sel].classList.remove('sel');pb[sel].setAttribute('aria-pressed','false');pb[sel].classList.add('done');sel=null;
   if(++done===pal.length)fefo();
  });
  function fefo(){
@@ -378,7 +382,7 @@ function ph2(){
   const f=$('#fefo');
   f.innerHTML=`<div class="q"><h3>Saída de stock</h3><p>Uma loja pediu iogurtes. Há três lotes na câmara fria. Qual sai primeiro?</p>
   <div class="lots">${lots.map((l,i)=>`<button class="lot" data-i="${i}"><b>Lote ${l.n}</b><span>Entrada: ${day(l.e)}</span><span>Validade: ${day(l.v)}</span></button>`).join('')}</div></div>
-  <div class="act"><button class="btn" id="go" hidden>Seguinte: picking</button></div>`;
+  <div class="act" hidden><button class="btn" id="go">Seguinte: picking</button></div>`;
   f.scrollIntoView({behavior:'smooth',block:'start'});
   const lb=[...f.querySelectorAll('.lot')];
   lb.forEach(b=>b.onclick=()=>{
@@ -387,7 +391,7 @@ function ph2(){
    lb.forEach((x,i)=>{if(lots[i].ok)x.classList.add('right')});
    if(l.ok){add(80);toast('Certo! FEFO: validade mais próxima sai primeiro',true)}
    else{b.classList.add('wrong');add(-40,'fefo');toast('Devia sair o lote com a validade mais próxima',false)}
-   const g=$('#go');g.hidden=false;g.onclick=ph3;
+   const g=$('#go'),t1=Date.now();g.parentNode.hidden=false;g.onclick=()=>{if(Date.now()-t1>500)ph3()};
   });
  }
 }
@@ -397,7 +401,7 @@ function ph3(){
  const lay=shuf(K),mk=n=>shuf(K).slice(0,n).map(k=>({k,q:1+rnd(3),p:0}));
  const orders=[mk(4),mk(5)];let oi=0;const id=S.id;
  function draw(){
-  if(!live(id))return;
+  if(!live(id))return;top();
   const o=orders[oi],t0=Date.now();let lock=false;
   stage.innerHTML=`<h2>Picking</h2><p class="lead">Encomenda ${oi+1} de 2. Recolhe os artigos nas prateleiras o mais depressa possível. Cada toque retira uma unidade.</p>
   <div class="pick"><div class="order doc"><div class="doch">Nota de encomenda</div><ul id="ol"></ul></div>
@@ -431,11 +435,11 @@ function ph4(){
   stage.innerHTML=`<h2>Expedição</h2><p class="lead">Encomenda ${oi+1} de 3. Escolhe a caixa, a etiqueta de destino e os avisos certos antes de carregar no barco.</p>
   <div class="two"><div class="doc"><div class="doch">Encomenda n.º ${2400+rnd(600)}</div><p class="cli">${o.c} em <b>${o.d.t}</b></p>
   <table>${o.ls.map(l=>`<tr><td>${ic(l.k,22)} ${PR[l.k].n}</td><td class="num">${l.q} × ${PR[l.k].v} vol.</td></tr>`).join('')}<tr class="tot"><td>Volume total</td><td class="num">${o.v} vol.</td></tr></table></div>
-  <div class="ship"><h3>Caixa</h3><div class="opts" id="ob">${BOX.map((b,i)=>`<button class="opt box" data-i="${i}"><svg width="${b.s}" height="${b.s}" style="color:var(--kraft)" aria-hidden="true"><use href="#i-box"/></svg><b>${b.n}</b><small>até ${b.cap} vol.</small></button>`).join('')}</div>
-  <h3>Etiqueta de destino: em que ilha fica ${o.d.t}?</h3><div class="opts" id="od">${ISL.map(x=>`<button class="opt" data-d="${x}">${x}</button>`).join('')}</div>
+  <div class="ship"><h3>Caixa</h3><div class="opts" id="ob">${BOX.map((b,i)=>`<button class="opt box" data-i="${i}" aria-pressed="false"><svg width="${b.s}" height="${b.s}" style="color:var(--kraft)" aria-hidden="true"><use href="#i-box"/></svg><b>${b.n}</b><small>até ${b.cap} vol.</small></button>`).join('')}</div>
+  <h3>Etiqueta de destino: em que ilha fica ${o.d.t}?</h3><div class="opts" id="od">${ISL.map(x=>`<button class="opt" data-d="${x}" aria-pressed="false">${x}</button>`).join('')}</div>
   <h3>Avisos na caixa</h3><div class="opts"><button class="opt" id="tfr" aria-pressed="false">Frágil</button><button class="opt" id="tco" aria-pressed="false">Refrigerado</button></div>
   <div class="act"><button class="btn" id="go">Expedir</button></div></div></div>`;
-  const one=(sel,key,attr)=>{const bs=[...stage.querySelectorAll(sel+' .opt')];bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.classList.remove('on'));b.classList.add('on');ch[key]=attr==='i'?+b.dataset.i:b.dataset.d})};
+  const one=(sel,key,attr)=>{const bs=[...stage.querySelectorAll(sel+' .opt')];bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>{x.classList.remove('on');x.setAttribute('aria-pressed','false')});b.classList.add('on');b.setAttribute('aria-pressed','true');ch[key]=attr==='i'?+b.dataset.i:b.dataset.d})};
   one('#ob','b','i');one('#od','d','d');
   [['#tfr','fr'],['#tco','co']].forEach(([s,k])=>{const b=$(s);b.onclick=()=>{ch[k]=!ch[k];b.classList.toggle('on',ch[k]);b.setAttribute('aria-pressed',ch[k])}});
   $('#go').onclick=()=>{
@@ -447,7 +451,8 @@ function ph4(){
    if(ch.fr===o.fr)pts+=20;else{pts-=20;S.lessons.add('aviso');msg.push(o.fr?'Faltou o aviso Frágil':'Não era Frágil')}
    if(ch.co===o.co)pts+=20;else{pts-=20;S.lessons.add('aviso');msg.push(o.co?'Faltou o aviso Refrigerado':'Não precisava de frio')}
    add(pts);toast(msg.length?msg.join(' · '):'Carga perfeita!',!msg.length);
-   oi++;setTimeout(()=>{if(!live(id))return;oi<orders.length?draw():end(false)},msgDelay(msg));
+   oi++;if(oi===orders.length)clearInterval(timer); // última carga expedida: o relógio para já, não durante o aviso
+   setTimeout(()=>{if(!live(id))return;oi<orders.length?draw():end(false)},msgDelay(msg));
   };
  }
  const msgDelay=m=>m.length?2400:1200;

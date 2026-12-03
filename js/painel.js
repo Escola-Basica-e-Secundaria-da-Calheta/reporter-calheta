@@ -414,7 +414,7 @@ function ladoEd(){
  if(z.t==='imagem')h+=`<label>Legenda <small>(opcional, aparece por baixo da imagem ampliada)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}"><p class="nota">No jornal online, tocar nesta zona abre a imagem ampliada num modal. Ajusta a zona aos limites da imagem.</p>
   <fieldset><legend>Versão em alta qualidade</legend>${z.hq?`<img data-src="${esc(z.hq)}" alt="" style="width:100%;border-radius:8px;background:#eee"><div class="acoes"><button class="btn sm" data-acao="hq">Trocar</button><button class="btn sm perigo" data-acao="semhq">Tirar</button></div>`:`<p class="nota">Por defeito a imagem ampliada vem do PDF. Para mais qualidade, carrega aqui a foto original: é essa que aparece ao ampliar.</p><button class="btn sm" data-acao="hq">＋ Carregar a foto original</button>`}</fieldset>`;
  if(z.t==='artigo'||z.t==='media')h+=`<label>Título</label><input class="campo" data-k="ti" value="${esc(z.ti||'')}">`;
- if(z.t==='ligjogo')h+=`<label>Jogo</label><select class="campo" data-k="jg">${opt(JOGOS.map(j=>[j.id,j.t]),z.jg)}</select>
+ if(z.t==='ligjogo')h+=`<label>Jogo</label><select class="campo" data-k="jg">${JOGOS.some(j=>j.id===z.jg)?'':'<option value="" selected disabled>— escolhe o jogo (o anterior já não existe) —</option>'}${opt(JOGOS.map(j=>[j.id,j.t]),z.jg)}</select>
   <label>Texto do botão <small>(opcional; por defeito «🎮 Jogar: nome do jogo»)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}" placeholder="${esc(nomeJogo(z.jg))}">
   <p class="nota">No jornal online aparece o botão <b>🎮 Jogar</b> onde o puseres (arrasta-o na página, para não tapar nada). Tocar nele abre o jogo; no jogo, «← Voltar» regressa a esta página do jornal. Os jogos disponíveis são os da página <a href="#jogos" target="_blank">Jogos</a>.</p>`;
  if(z.t==='galeria')h+=`<label>Título <small>(opcional, aparece por cima das fotos)</small></label><input class="campo" data-k="ti" value="${esc(z.ti||'')}" placeholder="Ex.: Dia Europeu das Línguas">
@@ -479,7 +479,7 @@ function ladoEd(){
   if(k==='jogo'){const j=(EZ.jogos||[]).find(x=>x.id===el.value);if(j){z.jogo=j.id;z.g=gDoJogo(j);if(!z.imgApp)z.g.area=[0,0,1,1];z.ti=j.nome||z.ti}else{delete z.jogo}sujo();desenharZonasEd();return ladoEd()}
   if(k==='gd'||k==='yt'||k==='tw')ladoEd()};
  L.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const a=b.dataset.acao;
-  if(b.dataset.tipo){z.t=b.dataset.tipo;if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'){if(!z.fotos)z.fotos=[];if(/^(artigo|zona)(-\d+)?$/.test(z.id))z.id=novoId('galeria');EZ.nova=null}if(z.t==='ligjogo'){if(!z.jg)z.jg=JOGOS[0].id;if(/^(artigo|zona)(-\d+)?$/.test(z.id))z.id=novoId('jogo-'+z.jg);EZ.nova=null}if(z.t==='imagem'){(EZ.bak=EZ.bak||new Map).set(z,{ti:z.ti,tx:z.tx,tb:z.tb});z.ti='';delete z.tx;delete z.tb}voltaArtigo(z);if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
+  if(b.dataset.tipo){z.t=b.dataset.tipo;if(!ICONICOS.includes(z.t)&&z.icone){if(z.area)z.r=z.area;delete z.icone}else if(ICONICOS.includes(z.t)&&!z.icone)paraIcone(z);if(z.t==='galeria'){if(!z.fotos)z.fotos=[];if(/^(artigo|zona)(-\d+)?$/.test(z.id))z.id=novoId('galeria');EZ.nova=null}if(z.t==='ligjogo'){if(!z.jg)z.jg=JOGOS[0].id;if(/^(artigo|zona)(-\d+)?$/.test(z.id))z.id=novoId('jogo-'+z.jg);EZ.nova=null;if(z.ti||z.tx||z.tb){(EZ.bak=EZ.bak||new Map).set(z,{ti:z.ti,tx:z.tx,tb:z.tb});z.ti='';delete z.tx;delete z.tb}}if(z.t==='imagem'){(EZ.bak=EZ.bak||new Map).set(z,{ti:z.ti,tx:z.tx,tb:z.tb});z.ti='';delete z.tx;delete z.tb}voltaArtigo(z);if(z.t==='jogo'&&!z.j){z.j='sudoku';z.g={d:'',area:[0,0,1,1]}}if(z.t==='animacao'){z.a=z.a||'surgir';EZ.nova=null}if(z.t==='sondagem'&&!z.q)z.q='';if(z.t!=='artigo')EZ.nova=null;sujo();desenharZonasEd();ladoEd();if(z.t==='animacao')preverAnim(z);return}
   if(b.dataset.tirarf!=null){z.fotos.splice(+b.dataset.tirarf,1);sujo();desenharZonasEd();return ladoEd()}
   if(a==='fechar'){EZ.sel=null;desenharZonasEd();return ladoEd()}
   if(a==='apagar'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Tocar outra vez para apagar';return}EZ.e.zonas=EZ.e.zonas.filter(q=>q!==z);EZ.sel=null;sujo();contarMini();desenharZonasEd();return ladoEd()}
@@ -738,7 +738,7 @@ async function mostrarSaude(abrir){
 
 /* Ao desenhar uma zona à mão: o título (a letra maior lá dentro) e o texto vêm do PDF; o professor corrige o que quiser */
 async function preencherDoPDF(z){
- try{const p=await dadosPagina(z.p),[x,y,w,h]=z.r,X=x*p.W,Y=y*p.H,X2=X+w*p.W,Y2=Y+h*p.H;
+ try{const p=await dadosPagina(z.p);if(z.t!=='artigo')return;/* entretanto passou a imagem, ligação a jogo…: o título do PDF não serve */const [x,y,w,h]=z.r,X=x*p.W,Y=y*p.H,X2=X+w*p.W,Y2=Y+h*p.H;
   const L=p.linhas.filter(l=>{const cx=(l.x0+l.x1)/2,cy=l.y-l.h/2;return cx>=X&&cx<=X2&&cy>=Y&&cy<=Y2});if(!L.length)return;
   const hmax=Math.max(...L.map(l=>l.h)),tit=L.filter(l=>l.h>=hmax*.9),corpo=L.filter(l=>l.h<hmax*.9);
   if(!z.ti){z.ti=tit.map(l=>l.s).join(' ').replace(/\s+/g,' ').trim().slice(0,160);const id=novoId(z.ti||'zona');z.id=id}

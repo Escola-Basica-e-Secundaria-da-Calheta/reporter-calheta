@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.17.2';
+const VERSAO='2.17.3';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.17.3','03/12/2026',['Revisão por 2 agentes, 17 erros corrigidos.','Jornal: uma edição nova abre na página certa (antes podia abrir na página onde se ia na anterior); a janela das páginas e as janelas abertas (galeria, imagem ampliada) fecham ao mudar de edição; o botão da grelha espera pelo PDF; os botões 🎮/💬/📷 junto à margem direita já não saem da página no telemóvel.','Editor: a «Ligação a um jogo» já não herda o título do artigo; se o jogo escolhido deixar de existir, aparece para escolher outro.','Turno no Armazém: o barco já não «parte» depois de a carga estar toda expedida; toque duplo já não salta o resultado; avisos não passam de uma fase para a seguinte; sem zoom no iPhone ao tocar várias vezes; área segura do iPhone; modo escuro legível e iPhones mais antigos; rótulos dos cartões já não tapam texto.']],
  ['2.17.2','03/12/2026',['Turno no Armazém: a ilustração do topo já não aparece cortada em ecrãs largos (o camião e o navio veem-se inteiros; o céu, o cais e o mar prolongam-se para os lados).']],
  ['2.17.1','03/12/2026',['Turno no Armazém mais confortável no telemóvel: margens certas, botão principal sempre à vista em baixo, fases indicadas por números, guia de remessa e caixas compactas, paletes numa fila que desliza com a estante 2×2 visível, encomenda do picking em duas colunas por cima do mapa.','Corrigido: a mensagem de aviso escondida podia tapar o botão «Expedir».']],
  ['2.17.0','03/12/2026',['Tocar no número da página (barra de baixo) abre uma janela com as miniaturas de todas as páginas para escolher para onde ir, em vez de pedir o número. As miniaturas são tão grandes quanto possível para caberem todas no ecrã: num jornal com poucas páginas ficam grandes; com muitas ficam mais pequenas e, no telemóvel, desliza-se.','O botão da grelha abre a mesma janela. Fecha-se com ✕, com Esc ou tocando fora dela.']],
@@ -154,7 +155,7 @@ const AJUDA_SERVIDOR='A sessão não está a chegar ao servidor. Quase sempre é
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.17.2');
+  await loadScript('lib/supabase.js?v=2.17.3');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -169,7 +170,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.17.2');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.17.3');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}
