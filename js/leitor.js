@@ -202,7 +202,7 @@ function teclas(ev){
  else if(ev.key==='Home'){irPara(0)}else if(ev.key==='End'){irPara(NP-1)}
  else if(ev.key==='+'||ev.key==='='){mudarZoom(1)}else if(ev.key==='-'){mudarZoom(-1)}
 }
-function fecharTopo(){const m=[...$$('.modal.aberto')].pop();if(m){fecharModal(m);return true}if(fecharMenu())return true;if($('#lat.aberto')){fecharLateral();return true}if(!$('#grelha').hidden){$('#grelha').hidden=true;$('#bgrelha').focus();return true}if(ZOOM>1){ZOOM=1;fecharZoom();return true}return false}
+function fecharTopo(){const m=[...$$('.modal.aberto')].pop();if(m){fecharModal(m);return true}if(fecharMenu())return true;if($('#lat.aberto')){fecharLateral();return true}if(fecharGrelha()){return true}if(ZOOM>1){ZOOM=1;fecharZoom();return true}return false}
 
 /* ---------- zoom (ampliar) ---------- */
 const ZN=[1,1.5,2,3,4];
@@ -234,12 +234,25 @@ function fecharZoom(){ZOOM=1;const zv=$('#zoomv');zv.hidden=true;zv.innerHTML=''
 })();
 
 /* ---------- grelha de páginas ---------- */
-function abrirGrelha(){
- const g=$('#grelha');g.hidden=false;
- g.innerHTML=`<div class="grelha-top"><b>Todas as páginas</b><button class="btn ic" id="gfechar" aria-label="Fechar">✕</button></div><div class="grelha-in">${Array.from({length:NP},(_,i)=>`<button class="mini${visiveisAgora().includes(i)?' atual':''}" data-ir="${i}" aria-label="Ir para a página ${i+1}"><span class="mimg" style="aspect-ratio:1/${RATIO}"><img alt="" data-mini="${i}"></span><span>${i+1}</span></button>`).join('')}</div>`;
- $('#gfechar').onclick=()=>{g.hidden=true;$('#bgrelha').focus()};
- g.querySelector('.grelha-in').onclick=ev=>{const b=ev.target.closest('[data-ir]');if(!b)return;g.hidden=true;irPara(Number(b.dataset.ir))};
- const io=new IntersectionObserver(es=>es.forEach(async en=>{if(!en.isIntersecting)return;io.unobserve(en.target);const i=Number(en.target.dataset.mini);const k=chaveImg(i);if(k){en.target.src=IMG.get(k);return}const key=i+'@200';if(!IMG.has(key)){try{IMG.set(key,await desenhar(i,200))}catch(e){return}}en.target.src=IMG.get(key)}),{root:g,rootMargin:'200px'});
+let MINI_W=200;
+/* tamanho das miniaturas: o maior que deixa ver todas as páginas sem deslizar (com um mínimo; acima disso desliza-se) */
+function tamGrelha(){
+ const g=$('#grelha'),gi=g.querySelector('.grelha-in');if(!gi)return;
+ const gap=window.innerWidth<600?10:16,W=Math.min(window.innerWidth-24,1180)-2*gap,H=window.innerHeight*.9-56-2*gap,txt=26;
+ const min=window.innerWidth<600?Math.max(70,Math.floor((W-2*gap)/3)):110;let w=Math.min(300,W),cols=1;
+ for(;w>=min;w-=4){cols=Math.max(1,Math.floor((W+gap)/(w+gap)));if(Math.ceil(NP/cols)*(w*RATIO+txt+gap)-gap<=H)break}
+ w=Math.max(w,min);cols=Math.max(1,Math.min(NP,Math.floor((W+gap)/(w+gap))));
+ gi.style.gridTemplateColumns=`repeat(${cols},${w}px)`;MINI_W=Math.min(400,Math.ceil(w*Math.min(2,window.devicePixelRatio||1)/50)*50);gi.style.gap=gap+'px';gi.style.padding=gap+'px';
+}
+function fecharGrelha(){const g=$('#grelha');if(g.hidden)return false;g.hidden=true;window.removeEventListener('resize',tamGrelha);(g._antes||$('#contador')).focus();return true}
+function abrirGrelha(ev){
+ const g=$('#grelha');g._antes=ev&&ev.currentTarget||document.activeElement;g.hidden=false;
+ g.innerHTML=`<div class="grelha-cx" role="document"><div class="grelha-top"><b>Escolhe a página <small>${NP} páginas</small></b><button class="btn ic" id="gfechar" aria-label="Fechar">✕</button></div><div class="grelha-in">${Array.from({length:NP},(_,i)=>`<button class="mini${visiveisAgora().includes(i)?' atual':''}" data-ir="${i}" aria-label="Ir para a página ${i+1}"><span class="mimg" style="aspect-ratio:1/${RATIO}"><img alt="" data-mini="${i}"></span><span>${i+1}</span></button>`).join('')}</div></div>`;
+ tamGrelha();window.addEventListener('resize',tamGrelha);
+ $('#gfechar').onclick=fecharGrelha;
+ g.onclick=ev=>{if(ev.target===g)fecharGrelha()};
+ g.querySelector('.grelha-in').onclick=ev=>{const b=ev.target.closest('[data-ir]');if(!b)return;fecharGrelha();irPara(Number(b.dataset.ir))};
+ const io=new IntersectionObserver(es=>es.forEach(async en=>{if(!en.isIntersecting)return;io.unobserve(en.target);const i=Number(en.target.dataset.mini);const k=chaveImg(i);if(k){en.target.src=IMG.get(k);return}const key=i+'@'+MINI_W;if(!IMG.has(key)){try{IMG.set(key,await desenhar(i,MINI_W))}catch(e){return}}en.target.src=IMG.get(key)}),{root:g.querySelector('.grelha-in'),rootMargin:'200px'});
  g.querySelectorAll('[data-mini]').forEach(im=>io.observe(im));
  const a=g.querySelector('.atual');if(a){a.scrollIntoView({block:'center'});a.focus({preventScroll:true})}
 }
@@ -304,7 +317,7 @@ function ligarBarra(){
  $('#bfs').onclick=ecraInteiro;if(!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen))$('#bfs').hidden=true;
  $('#bpart').onclick=()=>ED&&partilhar({titulo:'Repórter da Calheta · n.º '+ED.n,url:CONFIG.base+'#n'+ED.n+'/p'+(visiveisAgora()[0]+1),texto:'Lê o jornal da Escola Básica e Secundária da Calheta online!'});
  $('#bmais').onclick=e=>menuMais(e.currentTarget);
- $('#contador').onclick=()=>{if(!FLIP)return;const v=prompt('Ir para a página (1–'+NP+'):',String(CUR+1));const n=Number(v);if(n>=1&&n<=NP)irPara(n-1)};
+ $('#contador').onclick=ev=>{if(FLIP)abrirGrelha(ev)};
  $('#zmenos').disabled=true;
  /* zonas laterais para virar com um clique no computador */
  $('#palco').addEventListener('click',ev=>{if(ev.target.id==='palco'||ev.target.id==='livro'){const r=$('#palco').getBoundingClientRect();if(ev.clientX<r.left+r.width/2)anterior();else seguinte()}});
