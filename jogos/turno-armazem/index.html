@@ -29,7 +29,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sea);outline-of
 .btn:hover{filter:brightness(1.1)}
 /* intro */
 .hero{position:relative;height:clamp(220px,38vw,340px);background:var(--sea2)}
-.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero{overflow:hidden}.hero svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .intro{padding-block:26px 40px}
 .intro p.lead{font-size:18px;max-width:62ch;margin:0 0 18px}
 .how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 22px;padding:0;list-style:none}
@@ -182,25 +182,25 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}tr.
 
 <section id="intro">
   <div class="hero">
-    <svg viewBox="0 0 640 300" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Armazém no cais, com camião, navio de contentores e a ilha de São Jorge ao fundo">
+    <svg viewBox="0 0 640 300" preserveAspectRatio="xMidYMax meet" overflow="visible" role="img" aria-label="Armazém no cais, com camião, navio de contentores e a ilha de São Jorge ao fundo">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd2ff"/><stop offset="1" stop-color="#e9f5ff"/></linearGradient>
       <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a78d6"/><stop offset="1" stop-color="#084a94"/></linearGradient></defs>
-      <rect width="640" height="300" fill="url(#sky)"/>
+      <rect x="-2000" y="-600" width="4640" height="900" fill="url(#sky)"/>
       <circle cx="560" cy="60" r="26" fill="#fff4c2"/>
-      <path d="M300 205c40-18 90-30 150-34 60-6 120-2 190 4v30H300z" fill="#6d8f7c"/>
-      <path d="M330 205c50-12 110-20 180-22 50 0 90 4 130 8v14z" fill="#86a893"/>
-      <rect y="205" width="640" height="95" fill="url(#sea)"/>
-      <path d="M380 240h40M470 262h60M560 232h50" stroke="#7fb8f0" stroke-width="3" stroke-linecap="round"/>
+      <path d="M300 205c40-18 90-30 150-34 60-6 120-2 190 4 300 22 600-14 900-8 300 6 600 20 900 8v30H300z" fill="#6d8f7c"/>
+      <path d="M330 205c50-12 110-20 180-22 50 0 90 4 130 8 400 6 800-10 1400 2v12z" fill="#86a893"/>
+      <rect y="205" width="2640" height="400" fill="url(#sea)"/>
+      <path d="M380 240h40M470 262h60M560 232h50M680 250h50M790 228h40M880 266h60M1010 240h50" stroke="#7fb8f0" stroke-width="3" stroke-linecap="round"/>
       <g transform="translate(400 150)">
         <rect x="18" y="12" width="34" height="20" fill="#d93a2b"/><rect x="54" y="12" width="34" height="20" fill="#ffc72c"/><rect x="90" y="12" width="34" height="20" fill="#2f7de1"/>
         <rect x="36" y="-8" width="34" height="20" fill="#1e9e5a"/><rect x="72" y="-8" width="34" height="20" fill="#d39b5f"/>
         <rect x="140" y="-14" width="26" height="46" fill="#f4f4f0" stroke="#37474f" stroke-width="2"/><rect x="146" y="-8" width="14" height="8" fill="#37474f"/>
         <path d="M0 32h190l-14 30H14z" fill="#b3262b"/><path d="M14 52h170" stroke="#fff" stroke-width="3"/>
       </g>
-      <rect y="200" width="330" height="100" fill="#9a968e"/>
-      <rect y="200" width="330" height="8" fill="url(#hzp)"/>
+      <rect x="-2000" y="200" width="2330" height="400" fill="#9a968e"/>
+      <rect x="-2000" y="200" width="2330" height="8" fill="url(#hzp)"/>
       <pattern id="hzp" width="16" height="8" patternUnits="userSpaceOnUse"><rect width="16" height="8" fill="#15181c"/><path d="M0 8 8 0h8L8 8z" fill="#ffc72c"/></pattern>
-      <path d="M330 200v100" stroke="#6f6b64" stroke-width="4"/>
+      <path d="M330 200v400" stroke="#6f6b64" stroke-width="4"/>
       <g transform="translate(26 82)">
         <path d="M0 40 110 0l110 40v84H0z" fill="#ece8df" stroke="#4a4f55" stroke-width="3" stroke-linejoin="round"/>
         <path d="M0 40 110 0l110 40" fill="none" stroke="#4a4f55" stroke-width="8" stroke-linejoin="round"/>
