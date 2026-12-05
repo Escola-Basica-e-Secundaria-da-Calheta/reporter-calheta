@@ -141,7 +141,13 @@ function ouvir(t,b){if(!('speechSynthesis' in window)){aviso('Este browser não 
  const u=new SpeechSynthesisUtterance(t);u.lang='pt-PT';const v=speechSynthesis.getVoices().find(x=>/pt[-_]PT/i.test(x.lang));if(v)u.voice=v;u.onend=()=>{b.textContent='🔊 Ouvir o texto'};speechSynthesis.speak(u);b.textContent='⏹ Parar'}
 
 /* ---------- partilha ---------- */
-function urlZona(z){return CONFIG.base+'#n'+ED.n+'/p'+z.p+'/'+z.id}
+/* Edições no ar (online) partilham-se com ligações curtas …/e/<N>/<zona>/, que têm página própria com título, descrição e
+   imagem para o WhatsApp, Facebook, etc. (ferramentas/paginas-partilha.mjs; antes de existir, o 404.html encaminha para o jornal). */
+function urlCurta(){return modo==='online'&&ED&&!ED.exemplo&&ED.pub!==false}
+function urlZona(z){return urlCurta()?CONFIG.base+'e/'+ED.n+'/'+z.id+'/':CONFIG.base+'#n'+ED.n+'/p'+z.p+'/'+z.id}
+function urlEdicao(p){return urlCurta()?CONFIG.base+'e/'+ED.n+'/'+(p>1?'#p'+p:''):CONFIG.base+'#n'+ED.n+(p?'/p'+p:'')}
+/* junta ?o=<rede> à ligação (antes do #), para as estatísticas saberem de onde veio o leitor */
+function comOrigem(url,o){if(!o)return url;const i=url.indexOf('#'),a=i<0?url:url.slice(0,i),h=i<0?'':url.slice(i);return a+(a.includes('?')?'&':'?')+'o='+o+h}
 /* gráfico da sondagem: com menos de VOTOS_MIN votos mostra valores de exemplo (sempre os mesmos para esta pergunta), marcados como exemplo; a partir daí, os resultados reais */
 const VOTOS_MIN=10,CORES_GRAF=['#1f6f8b','#e0a400','#c0392b','#2e8b57','#7d4cb0','#e67e22','#5d6d7e','#16a085'];
 function graficoSondagem(z,s,tot){
@@ -162,27 +168,40 @@ async function imagemZona(z){
  o.shadowColor='rgba(0,0,0,.18)';o.shadowBlur=pad*.6;o.drawImage(full,x*full.width,y*full.height,cw,chh,pad,top+pad,cw,chh);
  return new Promise(ok=>out.toBlob(ok,'image/png'));
 }
+/* capa da edição (página 1) com a faixa do jornal, para partilhar a edição como imagem */
+async function imagemCapa(){
+ const pg=await DOC.getPage(1),vp0=pg.getViewport({scale:1}),s=Math.min(3,1080/vp0.width),vp=pg.getViewport({scale:s});
+ const pc=document.createElement('canvas');pc.width=Math.round(vp.width);pc.height=Math.round(vp.height);const px=pc.getContext('2d');px.fillStyle='#fff';px.fillRect(0,0,pc.width,pc.height);await pg.render({canvasContext:px,viewport:vp}).promise;
+ const W=pc.width,top=Math.round(W*.1),pad=Math.round(W*.04),out=document.createElement('canvas');out.width=W+pad*2;out.height=pc.height+top+pad*2;const o=out.getContext('2d');
+ o.fillStyle='#f4f1ea';o.fillRect(0,0,out.width,out.height);o.fillStyle='#16181d';o.fillRect(0,0,out.width,top);
+ o.fillStyle='#fff';o.font=`700 ${Math.round(top*.4)}px Georgia,serif`;o.textBaseline='middle';o.fillText('Repórter da Calheta',pad,top/2);
+ o.fillStyle='#ffd84d';o.font=`600 ${Math.round(top*.26)}px system-ui,sans-serif`;o.textAlign='right';o.fillText('n.º '+ED.n+' · lê online',out.width-pad,top/2);
+ o.shadowColor='rgba(0,0,0,.18)';o.shadowBlur=pad*.6;o.drawImage(pc,pad,top+pad);
+ return new Promise(ok=>out.toBlob(ok,'image/png'));
+}
 async function partilharZona(z){
  const titulo=z.t==='sondagem'?(z.q||'Vota no jornal da escola'):(z.ti||'Repórter da Calheta');
  partilhar({titulo,url:urlZona(z),texto:z.t==='sondagem'?'Abre o jornal da escola online e vota aqui:':'«'+titulo+'» — no Repórter da Calheta:',imagem:()=>imagemZona(z),nome:'reporter-calheta-'+z.id+'.png'});
 }
 async function partilhar(o){
- const tx=o.texto+' '+o.url;
+ const L=r=>comOrigem(o.url,r),tx=r=>o.texto+' '+L(r);
  const m=abrirModal(`<div class="partilha"><div class="ptop"><h2>Partilhar</h2><button class="btn ic" data-fechar aria-label="Fechar">✕</button></div><p class="ptit">${esc(o.titulo)}</p>
  <div class="pg">${navigator.share?'<button class="pb" data-p="nativo"><span>📲</span>Mais opções</button>':''}
- <a class="pb" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tx)}"><span style="background:#25d366">W</span>WhatsApp</a>
- <a class="pb" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(o.url)}"><span style="background:#1877f2">f</span>Facebook</a>
- <a class="pb" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(o.texto)}&url=${encodeURIComponent(o.url)}"><span style="background:#111">𝕏</span>X</a>
- <a class="pb" href="mailto:?subject=${encodeURIComponent(o.titulo)}&body=${encodeURIComponent(tx)}"><span style="background:#6b7280">✉</span>Email</a>
+ <a class="pb" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(tx('whatsapp'))}"><span style="background:#25d366">W</span>WhatsApp</a>
+ <a class="pb" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(L('facebook'))}"><span style="background:#1877f2">f</span>Facebook</a>
+ <a class="pb" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(o.texto)}&url=${encodeURIComponent(L('x'))}"><span style="background:#111">𝕏</span>X</a>
+ <a class="pb" href="mailto:?subject=${encodeURIComponent(o.titulo)}&body=${encodeURIComponent(tx('email'))}"><span style="background:#6b7280">✉</span>Email</a>
  <button class="pb" data-p="copiar"><span style="background:#1f5fbf">🔗</span>Copiar a ligação</button>
  ${o.imagem?'<button class="pb" data-p="img"><span style="background:#e0a400">🖼</span>Imagem para o Instagram</button>':''}</div>
- <input class="plink" readonly value="${esc(o.url)}" aria-label="Ligação"><p class="msg" role="status"></p></div>`);
+ <input class="plink" readonly value="${esc(L('link'))}" aria-label="Ligação"><p class="msg" role="status"></p></div>`);
  m.querySelector('.plink').onclick=e=>e.target.select();
  m.querySelector('.pg').onclick=async ev=>{const b=ev.target.closest('button[data-p]');if(!b)return;const msg=m.querySelector('.msg');
-  if(b.dataset.p==='copiar'){try{await navigator.clipboard.writeText(o.url);msg.textContent='Ligação copiada!'}catch(e){m.querySelector('.plink').select();msg.textContent='Seleciona e copia a ligação.'}}
+  if(b.dataset.p==='copiar'){try{await navigator.clipboard.writeText(L('link'));msg.textContent='Ligação copiada!'}catch(e){m.querySelector('.plink').select();msg.textContent='Seleciona e copia a ligação.'}}
   if(b.dataset.p==='img'){b.disabled=true;msg.textContent='A preparar a imagem…';try{const bl=await o.imagem();const f=new File([bl],o.nome,{type:'image/png'});
-   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:o.titulo,text:tx}).catch(()=>{})}else await baixar(bl,o.nome);msg.textContent='Pronto! Junta a ligação na descrição ou nos stories.'}catch(e){console.warn(e);msg.textContent='Não foi possível criar a imagem.'}b.disabled=false}
-  if(b.dataset.p==='nativo'){try{let files;if(o.imagem){try{const bl=await o.imagem();const f=new File([bl],o.nome,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]}))files=[f]}catch(e){}}await navigator.share(Object.assign({title:o.titulo,text:o.texto,url:o.url},files?{files}:{}))}catch(e){}}};
+   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:o.titulo,text:tx('instagram')}).catch(()=>{})}else await baixar(bl,o.nome);
+   try{await navigator.clipboard.writeText(L('instagram'))}catch(e){}msg.textContent='Pronto! A ligação foi copiada: cola-a no autocolante «Ligação» dos stories ou na biografia.'}catch(e){console.warn(e);msg.textContent='Não foi possível criar a imagem.'}b.disabled=false}
+  /* várias apps ignoram o campo url quando se partilha uma imagem: a ligação vai também no texto */
+  if(b.dataset.p==='nativo'){try{let files;if(o.imagem){try{const bl=await o.imagem();const f=new File([bl],o.nome,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]}))files=[f]}catch(e){}}await navigator.share(files?{title:o.titulo,text:o.texto+' '+o.url,files}:{title:o.titulo,text:o.texto,url:o.url})}catch(e){}}};
 }
 
 /* ======================= JOGOS: jogados por cima da grelha impressa ======================= */

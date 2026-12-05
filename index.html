@@ -5,16 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Repórter da Calheta · jornal online</title>
 <meta name="description" content="O jornal da Escola Básica e Secundária da Calheta, para ler, comentar, votar e jogar online.">
+<link rel="canonical" href="https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/">
+<meta property="og:site_name" content="Repórter da Calheta">
+<meta property="og:locale" content="pt_PT">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/">
 <meta property="og:title" content="Repórter da Calheta · jornal online">
 <meta property="og:description" content="Lê o jornal da escola, reage aos artigos, vota nas sondagens e joga os passatempos online.">
-<meta property="og:image" content="https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/icone-512.png">
-<meta property="og:type" content="website">
+<meta property="og:image" content="https://escola-basica-e-secundaria-da-calheta.github.io/reporter-calheta/og-capa.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Repórter da Calheta, jornal da Escola Básica e Secundária da Calheta">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#16181d">
 <link rel="icon" href="icone-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&family=UnifrakturMaguntia&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2.17.3">
+<link rel="stylesheet" href="app.css?v=2.18.0">
 </head>
 <body>
 <a class="saltar" href="#palco">Saltar para o jornal</a>
@@ -52,13 +60,13 @@
 
 <script>/* ligações da versão antiga (códigos QR impressos, Redação…) seguem para a v1 */
 (function(){var h=location.hash;if(/^#(e\d+|caca-|redacao|tv$|familias|concurso|cartas|privacidade)/.test(h))location.replace('v1/'+location.search+h)})();</script>
-<script src="lib/page-flip.browser.js?v=2.17.3"></script>
-<script src="js/comum.js?v=2.17.3"></script>
-<script src="js/leitor.js?v=2.17.3"></script>
-<script src="js/interacoes.js?v=2.17.3"></script>
+<script src="lib/page-flip.browser.js?v=2.18.0"></script>
+<script src="js/comum.js?v=2.18.0"></script>
+<script src="js/leitor.js?v=2.18.0"></script>
+<script src="js/interacoes.js?v=2.18.0"></script>
 <script>
 /* painel do professor: carregado só quando é preciso */
-async function abrirPainel(){$('#app').hidden=true;$('#arquivo').hidden=true;$('#pagina-info').hidden=true;fecharLateral();await loadScript('js/jogos-gerar.js?v=2.17.3');await loadScript('js/painel.js?v=2.17.3');await loadScript('js/fotos-word.js?v=2.17.3');painelProf()}
+async function abrirPainel(){$('#app').hidden=true;$('#arquivo').hidden=true;$('#pagina-info').hidden=true;fecharLateral();await loadScript('js/jogos-gerar.js?v=2.18.0');await loadScript('js/painel.js?v=2.18.0');await loadScript('js/fotos-word.js?v=2.18.0');await loadScript('js/redes.js?v=2.18.0');painelProf()}
 function fecharPainelProf(){const p=$('#painelprof');if(!p.hidden){p.hidden=true;p.innerHTML='';document.body.classList.remove('no-painel');$('#app').hidden=false;if(ED)setTimeout(montarLivro,30)}}
 ligarBarra();iniciar();
 </script>

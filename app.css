@@ -411,3 +411,15 @@ body.no-painel{overflow:auto}
 .jg-t{display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px}.jg-t b{font-size:1.25rem}
 .jg-t small{color:var(--cinza);font-weight:600}.jg-t .btn{align-self:flex-start;margin-top:4px}
 @media(prefers-reduced-motion:reduce){.jg-c{transition:none}.jg-c:hover{transform:none}}
+
+/* 2.18: Kit de redes */
+.kit .kitl{display:grid;gap:4px;max-height:220px;overflow:auto;border:1px solid #eee;border-radius:10px;padding:8px 10px}
+.kit .kitl .chk{font-weight:600;margin:0}
+.kit .kitg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:12px 0}
+.kit .kitg a{display:block;text-decoration:none;color:inherit;font-size:.72rem;word-break:break-all}
+.kit .kitg img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;border:1px solid #ddd;display:block;margin-bottom:3px;background:#f4f1ea}
+.kit .kitt{border:1px solid #eee;border-radius:10px;margin:8px 0;padding:8px 10px}
+.kit .kitt-c{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.kit .kitt pre{white-space:pre-wrap;font:inherit;font-size:.86rem;margin:6px 0 0;max-height:160px;overflow:auto;color:#333}
+.kit input[type=date]{font:inherit;padding:8px;border:1px solid #ccc;border-radius:8px}
+td.nu,th.nu{text-align:right}

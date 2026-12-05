@@ -4,6 +4,11 @@ let EDS=[],ED=null,DOC=null,NP=0,RATIO=1.414,FLIP=null,CUR=0,MODO_PAG=LS.get('p2
 let CONT={},MEUS={},COMS=[],ZOOM=1,PRIMEIRA_ROTA=true,ABRIR_N=0,DOC_K='';
 const IMG=new Map(),COR=new Map();   // páginas desenhadas (chave "i@largura") e cor do papel de cada página
 const VISTAS=new Set();
+/* De onde veio o leitor: ligações partilhadas com ?o=whatsapp, ?o=facebook… (e o fbclid que o Facebook junta às ligações).
+   Lê-se uma vez e tira-se da barra de endereço, para quem voltar a partilhar não levar a origem de outra pessoa. */
+const ORIGENS=['whatsapp','facebook','instagram','x','email','link','cartaz','site','qr'];
+const ORIGEM=(()=>{try{const u=new URL(location.href),q=u.searchParams;let o=(q.get('o')||'').toLowerCase();if(!ORIGENS.includes(o))o=q.has('fbclid')?'facebook':'';
+ if(q.has('o')||q.has('fbclid')){const r=u.search.slice(1).split('&').filter(x=>x&&!/^(o|fbclid)(=|$)/.test(x)).join('&');history.replaceState(null,'',u.pathname+(r?'?'+r:'')+u.hash)}return o}catch(e){return ''}})();
 
 /* ---------- rotas ---------- */
 function rota(){
@@ -43,6 +48,8 @@ function debounce(f,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(
 /* ---------- abrir uma edição ---------- */
 async function abrirEdicao(n,pag,zid){
  const e=n!=null?EDS.find(x=>x.n===n):null,h0=location.href;
+ /* ligação só com o artigo (…/e/<N>/<zona>/ antes de a página de partilha existir): abre na página da zona */
+ if(e&&zid&&!pag){const z0=(e.zonas||[]).find(x=>x.id===zid);if(z0&&z0.p)pag=z0.p}
  /* janelas abertas (galeria, imagem ampliada…) são da edição anterior: fecham-se (o fecho não pode mexer na ligação pedida) */
  $$('.modal.aberto').forEach(fecharModal);
  const app=$('#app');app.hidden=false;$('#arquivo').hidden=true;$('#pagina-info').hidden=true;
@@ -66,8 +73,8 @@ async function abrirEdicao(n,pag,zid){
   carregarInteracoes();
  }else if(pag){CUR=Math.max(0,Math.min(NP-1,pag-1));if(FLIP){try{FLIP.destroy()}catch(e){}FLIP=null}}
  montarLivro();
- if(zid){const z=(ED.zonas||[]).find(x=>x.id===zid),o=PRIMEIRA_ROTA?'partilha':'app';if(z&&z.t!=='animacao')setTimeout(()=>z.t==='imagem'?ampliarImagem(z):abrirZona(z,o),350)}
- if(PRIMEIRA_ROTA||!mesma)registar('_ed',PRIMEIRA_ROTA&&zid?'partilha':'app');
+ if(zid){const z=(ED.zonas||[]).find(x=>x.id===zid),o=PRIMEIRA_ROTA?(ORIGEM||'partilha'):'app';if(z&&z.t!=='animacao')setTimeout(()=>z.t==='imagem'?ampliarImagem(z):abrirZona(z,o),350)}
+ if(PRIMEIRA_ROTA||!mesma)registar('_ed',PRIMEIRA_ROTA?(ORIGEM||(zid?'partilha':'app')):'app');
  PRIMEIRA_ROTA=false;
 }
 async function carregarInteracoes(){
@@ -321,7 +328,7 @@ function ligarBarra(){
  $('#ant').onclick=anterior;$('#seg').onclick=seguinte;
  $('#bgrelha').onclick=ev=>{if(FLIP)abrirGrelha(ev)};$('#zmais').onclick=()=>mudarZoom(1);$('#zmenos').onclick=()=>mudarZoom(-1);
  $('#bfs').onclick=ecraInteiro;if(!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen))$('#bfs').hidden=true;
- $('#bpart').onclick=()=>ED&&partilhar({titulo:'Repórter da Calheta · n.º '+ED.n,url:CONFIG.base+'#n'+ED.n+'/p'+(visiveisAgora()[0]+1),texto:'Lê o jornal da Escola Básica e Secundária da Calheta online!'});
+ $('#bpart').onclick=()=>ED&&partilhar({titulo:'Repórter da Calheta · n.º '+ED.n,url:urlEdicao(visiveisAgora()[0]+1),imagem:()=>imagemCapa(),nome:'reporter-calheta-n'+ED.n+'.png',texto:'Lê o jornal da Escola Básica e Secundária da Calheta online!'});
  $('#bmais').onclick=e=>menuMais(e.currentTarget);
  $('#contador').onclick=ev=>{if(FLIP)abrirGrelha(ev)};
  $('#zmenos').disabled=true;

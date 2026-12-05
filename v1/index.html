@@ -345,7 +345,7 @@ pre{overflow-x:auto;background:var(--paper);padding:12px;border-radius:10px;font
 <body>
 <header class="mast">
   <h1><a href="#inicio">Repórter da Calheta</a></h1>
-  <p class="sub">Jornal da Escola Básica e Secundária da Calheta · <b>Participa</b> <span class="ver" title="Versão da webapp">v1.6.5</span></p>
+  <p class="sub">Jornal da Escola Básica e Secundária da Calheta · <b>Participa</b> <span class="ver" title="Versão da webapp">v1.6.6</span></p>
   <div class="rule"></div>
   <div class="meta"><span>Calheta · São Jorge</span><span id="edmeta"></span></div>
 </header>
@@ -1096,7 +1096,7 @@ const AJ=[
   <li><b>Declaração de acessibilidade</b>: entidade, email e data da avaliação.</li></ul>`],
  ['escola','Escola',`<ul><li><b>Turmas da escola</b>: uma por linha. <b>Só estas turmas são aceites</b> no concurso entre turmas; manter a lista completa.</li>
   <li><b>Equipa de professores</b>: acrescentar o email e as secções. O professor novo precisa também de utilizador no Supabase (Authentication → Users) com o mesmo email <b>confirmado</b>.</li>
-  <li><b>Autorizações de imagem</b>: <code>turma | nome | sim ou não | observação</code>. A Redação avisa quando um artigo com fotos vem de uma turma com alunos sem autorização.</li>
+  <li><b>Autorizações de imagem</b>: <code>turma | nome | sim ou não | redes sim | observação</code> (redes sim = autorização para as redes sociais). A Redação avisa quando um artigo com fotos vem de uma turma com alunos sem autorização.</li>
   <li><b>Portefólio de um jornalista</b>, para a avaliação.</li></ul>`],
  ['ligacao','Ligação',`<p>Mostra se a app está online ou em modo demonstração e guarda o endereço público (usado nos QR) e os dados do Supabase. No dia a dia não é preciso mexer aqui.</p>`],
  ['problemas','Problemas frequentes',`<ul><li><b>Um QR abre “Este número ainda não saiu”</b>: a edição está em rascunho → Pôr no ar. Se já está no ar, fechar e voltar a abrir a app.</li>
@@ -1441,7 +1441,7 @@ function extrasSupa(cl,o){
   async apagarPauta(id){chk(await cl.from('pautas').delete().eq('id',id))},
   async ficarPauta(id,nome){return !!chk(await cl.rpc('ficar_pauta',{p_id:id,p_nome:nome}))},
   async largarPauta(id){chk(await cl.rpc('largar_pauta',{p_id:id}))},
-  async autorizacoes(){return chk(await cl.from('autorizacoes').select('turma,nome,autoriza,obs').order('turma').order('nome'))},
+  async autorizacoes(){return chk(await cl.from('autorizacoes').select('turma,nome,autoriza,redes,obs').order('turma').order('nome'))},
   async guardarAutorizacoes(rows){chk(await cl.rpc('substituir_autorizacoes',{p_linhas:rows}))},
   async professores(){return chk(await cl.from('professores').select('email,seccoes').order('email'))},
   async guardarProfessor(p){chk(await cl.from('professores').upsert({email:p.email,seccoes:p.seccoes||[]}))},
@@ -1770,15 +1770,15 @@ async function pEscola(){
  <div class="card"><h3>Equipa de professores</h3><p class="note" style="margin-top:0">Cada professor pode ficar com secções; na Redação vê primeiro os artigos das suas secções. Um professor novo precisa também de conta no Supabase (Authentication → Users), com o mesmo email.</p>
  ${profs.map((p,i)=>`<div class="row" style="align-items:end"><div style="flex:2 1 240px"><label for="es-s${i}">${esc(p.email)}${p.email===eu?' (tu)':''}</label><input id="es-s${i}" data-sec="${i}" value="${esc((p.seccoes||[]).join(', '))}" placeholder="Secções, separadas por vírgula"></div><button class="btn sm" data-psave="${i}" style="flex:0 0 auto">Guardar</button>${p.email!==eu?`<button class="btn sm" data-pdel="${i}" style="flex:0 0 auto">${confirmar==='prof'+p.email?'Confirmar?':'Retirar'}</button>`:''}</div>`).join('')}
  <div class="row" style="align-items:end;margin-top:12px"><div style="flex:2 1 240px"><label for="es-pe">Acrescentar professor (email)</label><input id="es-pe" type="email"></div><button class="btn sm" id="es-pa" style="flex:0 0 auto">Acrescentar</button><span class="msg" id="es-pm"></span></div></div>
- <div class="card"><h3>Autorizações de imagem</h3><p class="note" style="margin-top:0">Cola a lista, uma linha por aluno: <b>turma | nome | sim ou não | observação</b>. Na Redação aparece um aviso quando um artigo com fotos vem de uma turma com alunos sem autorização. Só os professores veem esta lista.</p>
- <textarea id="es-a" style="min-height:140px" placeholder="8.º A | Ana Silva | sim&#10;8.º A | Rui Melo | não | só de costas">${esc(aut.map(a=>[a.turma,a.nome,a.autoriza?'sim':'não'].concat(a.obs?[a.obs]:[]).join(' | ')).join('\n'))}</textarea>
+ <div class="card"><h3>Autorizações de imagem</h3><p class="note" style="margin-top:0">Cola a lista, uma linha por aluno: <b>turma | nome | sim ou não | observação</b>. Para as <b>redes sociais</b> a autorização é outra: acrescenta <b>redes sim</b> (sem isso, conta como não). Ex.: <code>8.º A | Ana Silva | sim | redes sim</code>. Na Redação aparece um aviso quando um artigo com fotos vem de uma turma com alunos sem autorização. Só os professores veem esta lista.</p>
+ <textarea id="es-a" style="min-height:140px" placeholder="8.º A | Ana Silva | sim | redes sim&#10;8.º A | Rui Melo | não | só de costas">${esc(aut.map(a=>[a.turma,a.nome,a.autoriza?'sim':'não'].concat(a.redes?['redes sim']:[],a.obs?[a.obs]:[]).join(' | ')).join('\n'))}</textarea>
  <div class="row" style="margin-top:8px"><button class="btn sm pri" id="es-as" style="flex:0 0 auto">Guardar lista</button><span class="msg" id="es-am"></span></div>
- ${sem.length?`<p style="margin-bottom:0"><b>Sem autorização (${sem.length})</b><br>${grupoTurma(sem)}</p>`:aut.length?'<p class="ok">Todos os alunos da lista têm autorização.</p>':''}</div>
+ ${sem.length?`<p style="margin-bottom:0"><b>Sem autorização (${sem.length})</b><br>${grupoTurma(sem)}</p>`:aut.length?'<p class="ok">Todos os alunos da lista têm autorização.</p>':''}${aut.length?(()=>{const sr=aut.filter(a=>!a.redes);return sr.length?`<p style="margin-bottom:0"><b>Sem autorização para redes sociais (${sr.length})</b><br>${grupoTurma(sr)}</p>`:'<p class="ok">Todos os alunos da lista têm autorização para redes sociais.</p>'})():''}</div>
  <div class="card"><h3>Portefólio de um jornalista</h3><p class="note" style="margin-top:0">Os artigos aceites e publicados de cada autor, para a avaliação.</p><select id="es-pf" aria-label="Autor"><option value="">Escolhe o autor…</option>${autores.map(a=>`<option ${a===portAutor?'selected':''}>${esc(a)}</option>`).join('')}</select>
  ${portAutor?`<table class="t" style="margin-top:12px"><thead><tr><th>N.º</th><th>Pág.</th><th>Artigo</th><th class="nu">Palavras</th><th class="nu">Fotos</th><th>Estado</th></tr></thead><tbody>${port.map(s=>`<tr><td>${esc(s.edicao||'')}</td><td>${esc(s.pagina||'')}</td><td>${esc(s.titulo)}<br><span class="note">${esc(s.seccao||'')}</span></td><td class="nu">${palavras(s.texto)}</td><td class="nu">${(s.fotos||[]).length}</td><td>${esc((ESTADOS[s.estado]||[''])[0])}</td></tr>`).join('')}</tbody></table><button class="btn sm" id="es-pc" style="margin-top:10px">Copiar lista</button>`:''}</div>`;
  const msg=(id,t,ok)=>{const el=$(id);if(el){el.className='msg '+(ok?'ok':'err');el.textContent=t}};
  $('#es-ts').onclick=async()=>{const L=[...new Set($('#es-t').value.split('\n').map(fmtT).filter(Boolean))];try{await db.setDef('turmas',L);$('#es-t').value=L.join('\n');msg('#es-tm','Guardado: '+L.length+' turmas.',1)}catch(e){console.warn(e);msg('#es-tm','Não foi possível guardar.')}};
- $('#es-as').onclick=async()=>{const rows=$('#es-a').value.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p[1]).map(([t,n,a,o])=>({turma:fmtT(t),nome:n.slice(0,120),autoriza:/^(s|sim|y|yes|1|x)/i.test(a||''),obs:(o||'').slice(0,200)}));try{await db.guardarAutorizacoes(rows);pEscola()}catch(e){console.warn(e);msg('#es-am','Não foi possível guardar.')}};
+ $('#es-as').onclick=async()=>{const rows=$('#es-a').value.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p[1]).map(([t,n,a,...r])=>{const R=/^redes\s*:?\s*(s|sim|y|yes|1|x|n|n[aã]o|no|0)?\s*$/i,re=r.find(x=>R.test(x)),o=r.filter(x=>x!==re).join(' | ');return {turma:fmtT(t),nome:n.slice(0,120),autoriza:/^(s|sim|y|yes|1|x)/i.test(a||''),redes:!!re&&/^redes\s*:?\s*(s|sim|y|yes|1|x)\s*$/i.test(re),obs:o.slice(0,200)}});try{await db.guardarAutorizacoes(rows);pEscola()}catch(e){console.warn(e);msg('#es-am','Não foi possível guardar.')}};
  $('#es-pa').onclick=async()=>{const em=$('#es-pe').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(em))return msg('#es-pm','Email inválido.');try{await db.guardarProfessor({email:em,seccoes:[]});pEscola()}catch(e){console.warn(e);msg('#es-pm','Não foi possível acrescentar.')}};
  $('#es-pf').onchange=()=>{portAutor=$('#es-pf').value;pEscola()};
  const pc=$('#es-pc');if(pc)pc.onclick=async()=>{const t='Portefólio de '+portAutor+'\n'+port.map(s=>`n.º${s.edicao||'?'} pág. ${s.pagina||'?'} · ${s.titulo} (${palavras(s.texto)} palavras, ${(s.fotos||[]).length} fotos)`).join('\n');try{await navigator.clipboard.writeText(t);pc.textContent='Copiado!'}catch(e){pc.textContent='Não deu para copiar'}};

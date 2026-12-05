@@ -58,17 +58,30 @@ function pEdicoes(){
  <div class="msg" id="em" role="status"></div>
  <div class="eds">${l.length?l.map(e=>`<article class="edc"><div class="edc-i"><b>N.º ${e.n}</b> <span class="est ${e.pub===false?'r':'a'}">${e.pub===false?'Rascunho':'No ar'}</span><div>${esc(e.titulo||'')}</div><div class="nota">${e.pags||'?'} páginas · ${resumoZonas(e)}</div></div>
   <div class="edc-b"><button class="btn sm pri" data-ed="${e.n}">✏️ Marcar zonas</button>${e.pub===false?`<button class="btn sm ama" data-pub="${e.n}">Pôr no ar</button>`:`<button class="btn sm" data-tirar="${e.n}">Tirar do ar</button>`}
-  <a class="btn sm" href="#n${e.n}">Ver</a><button class="btn sm" data-trocar="${e.n}">Trocar o PDF</button><button class="btn sm perigo" data-apagar="${e.n}">Apagar</button></div></article>`).join(''):'<p class="vazio">Ainda não há edições na versão nova. Começa por <b>Nova edição a partir do PDF</b>.</p>'}</div>`;
+  <a class="btn sm" href="#n${e.n}">Ver</a>${e.pdf?`<button class="btn sm" data-kit="${e.n}">📣 Kit de redes</button>`:''}${e.pub!==false&&e.pdf?`<button class="btn sm" data-og="${e.n}" title="Imagens que aparecem ao partilhar as ligações no WhatsApp, Facebook…">🖼 Imagens de partilha${e.og?' ✓':''}</button>`:''}<button class="btn sm" data-trocar="${e.n}">Trocar o PDF</button><button class="btn sm perigo" data-apagar="${e.n}">Apagar</button></div></article>`).join(''):'<p class="vazio">Ainda não há edições na versão nova. Começa por <b>Nova edição a partir do PDF</b>.</p>'}</div>`;
  const fi=$('#fpdf');let trocar=null;
  $('#nova').onclick=()=>{trocar=null;fi.value='';fi.click()};
  fi.onchange=()=>{const f=fi.files[0];if(f)(trocar?trocarPDF(trocar,f):novaEdicao(f))};
  pane().querySelector('.eds').onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset,m=$('#em');
   if(d.ed)return editorZonas(PEDS.find(e=>e.n===+d.ed));
   if(d.trocar){trocar=+d.trocar;fi.value='';fi.click();return}
+  if(d.kit)return kitRedes(PEDS.find(e=>e.n===+d.kit));
+  if(d.og){const e=PEDS.find(x=>x.n===+d.og);b.disabled=true;await gerarImagensPartilha(e,m);b.disabled=false;return}
   if(d.pub||d.tirar){const e=PEDS.find(x=>x.n===+(d.pub||d.tirar));if(d.pub&&!(e.zonas||[]).length&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Sem zonas marcadas: pôr na mesma?';return}
-   const ant=e.pub;e.pub=!!d.pub;b.disabled=true;let cl='msg ok',t=d.pub?`A edição n.º ${e.n} está no ar.`:`A edição n.º ${e.n} voltou a rascunho.`;try{await db.guardarEdicao(e);await carregarEdicoes()}catch(err){console.warn(err);e.pub=ant;cl='msg err';t='Não foi possível guardar.'}pEdicoes();const m2=$('#em');m2.className=cl;m2.textContent=t;return}
+   const ant=e.pub;e.pub=!!d.pub;b.disabled=true;let cl='msg ok',t=d.pub?`A edição n.º ${e.n} está no ar.`:`A edição n.º ${e.n} voltou a rascunho.`;let ok=false;try{await db.guardarEdicao(e);await carregarEdicoes();ok=true}catch(err){console.warn(err);e.pub=ant;cl='msg err';t='Não foi possível guardar.'}pEdicoes();const m2=$('#em');m2.className=cl;m2.textContent=t;
+   /* ao pôr no ar: imagens de partilha para as redes (se falharem, a edição fica no ar na mesma) */
+   if(ok&&d.pub&&e.pdf)await gerarImagensPartilha(e,m2,t+' ');return}
   if(d.apagar){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Tocar outra vez para apagar';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent='Apagar'}},4000);return}
    try{await db.apagarEdicao(+d.apagar);PEDS=PEDS.filter(e=>e.n!==+d.apagar);await carregarEdicoes();pEdicoes()}catch(err){m.className='msg err';m.textContent='Não foi possível apagar.'}}};
+}
+
+/* gera as imagens de partilha (js/redes.js) e explica quando as ligações ficam com a pré-visualização certa */
+async function gerarImagensPartilha(e,m,antes){
+ antes=antes||'';m.className='msg';
+ try{await imagensPartilha(e,(i,n)=>{m.textContent=antes+`A preparar as imagens de partilha: ${i} de ${n}…`});
+  m.className='msg ok';m.innerHTML=esc(antes+'Imagens de partilha prontas. ')+(modo==='online'?`As ligações das redes (WhatsApp, Facebook…) mostram a capa e os artigos dentro de uma hora, ou já, se correres a atualização: <a href="${RD.actions}" target="_blank" rel="noopener">GitHub → Páginas de partilha → Run workflow</a>.`:'(Modo demonstração: as imagens ficam só neste browser.)');
+  const i=PEDS.findIndex(x=>x.n===e.n);if(i>=0)PEDS[i]=e;const bt=document.querySelector(`[data-og="${e.n}"]`);if(bt&&!/✓/.test(bt.textContent))bt.textContent+=' ✓'}
+ catch(err){console.warn(err);m.className='msg err';m.textContent=antes+'Não foi possível criar as imagens de partilha ('+(err.message||err)+'). Tenta outra vez com «🖼 Imagens de partilha».'}
 }
 
 async function novaEdicao(file){
@@ -576,6 +589,10 @@ async function pModeracao(ver){
 }
 
 /* ======================= ESTATÍSTICAS ======================= */
+/* de onde vieram os leitores (ligações com ?o=… dos botões de partilha e do Kit de redes) */
+const NOMES_ORIGEM={whatsapp:'WhatsApp',facebook:'Facebook',instagram:'Instagram',x:'X',email:'Email',link:'Ligação copiada',cartaz:'Cartaz / QR',site:'Site da escola',qr:'Código QR (v1)',partilha:'Outras partilhas'};
+function origensHTML(s){const o=(s.origens||[]).filter(x=>x.origem!=='app');if(!o.length)return '';const mx=Math.max(1,...o.map(x=>x.leitores));
+ return `<h3>De onde vieram os leitores</h3><div class="tab"><table><thead><tr><th>Origem</th><th class="nu">Leitores</th><th class="nu">Aberturas</th><th></th></tr></thead><tbody>${o.map(x=>`<tr><td>${esc(NOMES_ORIGEM[x.origem]||x.origem)}</td><td class="nu">${x.leitores}</td><td class="nu">${x.visitas}</td><td style="width:40%"><span style="display:block;height:10px;border-radius:5px;background:var(--azul,#1f5fbf);width:${Math.round(x.leitores*100/mx)}%"></span></td></tr>`).join('')}</tbody></table></div>`}
 async function pEstat(n){
  const l=PEDS.slice().sort((a,b)=>b.n-a.n);n=n||(l[0]&&l[0].n);
  pane().innerHTML=`<div class="pp-cab"><div><h2>Estatísticas de leitura${l.length?`<span class="so-imp"> · N.º ${n} ${esc((PEDS.find(x=>x.n===n)||{}).titulo||'')}</span>`:''}</h2><p class="nota">Leitores únicos (aparelhos), artigos abertos, reações, votos e jogos resolvidos. Sem nomes: só números.</p></div>
@@ -588,7 +605,7 @@ async function pEstat(n){
  const reac=z=>EMOJIS.reduce((t,[q])=>t+(((c[z]||{})['e:'+q]||{})['1']||0),0);
  const tReac=(e.zonas||[]).reduce((t,z)=>t+reac(z.id),0),tVotos=(e.zonas||[]).filter(z=>z.t==='sondagem').reduce((t,z)=>t+Object.values((c[z.id]||{}).s||{}).reduce((a,b)=>a+b,0),0),tJog=(e.zonas||[]).filter(z=>z.t==='jogo').reduce((t,z)=>t+(((c[z.id]||{}).j||{})['1']||0),0);
  const dias=s.dias||[],mx=Math.max(1,...dias.map(d=>d.n));
- $('#sc').innerHTML=`<div class="kpis"><div><b>${s.leitores||0}</b><span>leitores</span></div><div><b>${ed.leitores||0}</b><span>abriram o jornal</span></div><div><b>${s.visitas||0}</b><span>aberturas</span></div><div><b>${s.partilha||0}</b><span>vieram de partilhas</span></div><div><b>${tReac}</b><span>reações</span></div><div><b>${k.length}</b><span>mensagens aprovadas</span></div><div><b>${tVotos}</b><span>votos</span></div><div><b>${tJog}</b><span>jogos resolvidos</span></div></div>
+ $('#sc').innerHTML=`<div class="kpis"><div><b>${s.leitores||0}</b><span>leitores</span></div><div><b>${ed.leitores||0}</b><span>abriram o jornal</span></div><div><b>${s.visitas||0}</b><span>aberturas</span></div><div><b>${s.partilha||0}</b><span>vieram de partilhas</span></div><div><b>${tReac}</b><span>reações</span></div><div><b>${k.length}</b><span>mensagens aprovadas</span></div><div><b>${tVotos}</b><span>votos</span></div><div><b>${tJog}</b><span>jogos resolvidos</span></div></div>${origensHTML(s)}
  ${dias.length?`<h3>Por dia</h3><div class="dias" role="img" aria-label="Aberturas por dia">${dias.map(d=>`<div title="${d.dia}: ${d.n}"><i style="height:${Math.round(d.n/mx*100)}%"></i><span>${String(d.dia).slice(8,10)}/${String(d.dia).slice(5,7)}</span></div>`).join('')}</div>`:''}
  <h3>Por zona</h3><div class="tab"><table><thead><tr><th>Pág.</th><th>Zona</th><th>Leitores</th><th>Reações</th><th>Mensagens</th><th>Resultado</th></tr></thead><tbody>
  ${(e.zonas||[]).filter(z=>z.t!=='animacao'&&z.t!=='imagem').sort((a,b)=>a.p-b.p).map(z=>{const v=vis(z.id),cz=c[z.id]||{};let res='';
@@ -623,7 +640,7 @@ function pAjuda(){
   <li><b>Animação</b>: um título ou imagem ganha movimento (8 animações à escolha). Nos artigos, usa <b>Animar o título</b>.</li>
   <li><b>Áudio / vídeo</b>: um ícone ▶ sobre a página.</li></ul></li>
  <li><b>Guardar</b> e <b>Ver no jornal</b> para experimentar (como professor vês os rascunhos).</li>
- <li><b>Pôr no ar</b>. Partilha a ligação da edição ou de um artigo (botão ↗ Partilhar) nas redes e no site da escola.</li>
+ <li><b>Pôr no ar</b>. A app prepara as imagens de partilha (capa e artigos); dentro de uma hora as ligações curtas (…/e/N/) mostram-nas no WhatsApp e no Facebook.</li><li><b>📣 Kit de redes</b>: carrossel e stories para o Instagram/Facebook, textos prontos com ligações por rede e um calendário do período. Nas Estatísticas vês de que rede veio cada leitor.</li>
  <li>Durante as semanas seguintes: <b>Moderação</b> e <b>Estatísticas</b>.</li></ol>
  <h3>Fotos do Word</h3><p>Para tirar as fotografias dos documentos Word que os alunos enviam (também PowerPoint, Excel e LibreOffice), já com rodar, recortar e acertar a luz. Também podes juntar as fotos de um Word diretamente à galeria de um artigo.</p>
  <h3>Problemas frequentes</h3><ul><li><b>Não encontrou imagens nem jogos</b>: o PDF foi exportado como imagem (PDF Achatado). Exporta em PDF Padrão, ou desenha as zonas à mão.</li>

@@ -1,8 +1,9 @@
 /* Repórter da Calheta · Participa 2.0 — configuração, utilitários e base de dados */
 'use strict';
-const VERSAO='2.17.3';
+const VERSAO='2.18.0';
 /* Novidades (a mais recente primeiro): aparecem no painel → Ajuda e ao clicar na versão */
 const NOVIDADES=[
+ ['2.18.0','05/12/2026',['Redes sociais: as ligações partilhadas passam a ser curtas (…/reporter-calheta/e/3/ ou …/e/3/nome-do-artigo/) e mostram no WhatsApp, Facebook, etc. a capa ou o artigo, com título e descrição, em vez do ícone da app.','Ao «Pôr no ar», a app prepara as imagens de partilha (capa e cada artigo, sondagem e jogo). Também no botão «🖼 Imagens de partilha» de cada edição. As páginas das ligações atualizam-se sozinhas de hora a hora (GitHub → Actions → Páginas de partilha → Run workflow, para ser já).','Novo botão «📣 Kit de redes» em cada edição: carrossel 1080×1350 (capa, destaques e código QR) e stories 1080×1920 (capa, sondagem, jogo) para o Instagram e o Facebook, textos prontos para Facebook, Instagram e Canal de WhatsApp, uma publicação por semana e um calendário (.ics) com lembretes, tudo num ZIP.','Estatísticas: nova tabela «De onde vieram os leitores» (WhatsApp, Facebook, Instagram, ligação copiada…). Cada botão de partilha junta a sua origem à ligação.','Partilhar a edição inteira também dá «Imagem para o Instagram» (a capa com a faixa do jornal); a ligação fica copiada para o autocolante dos stories.','Autorizações de imagem (painel da v1 → Escola): coluna própria para as redes sociais («redes sim»), com a lista de quem não a tem.']],
  ['2.17.3','03/12/2026',['Revisão por 2 agentes, 17 erros corrigidos.','Jornal: uma edição nova abre na página certa (antes podia abrir na página onde se ia na anterior); a janela das páginas e as janelas abertas (galeria, imagem ampliada) fecham ao mudar de edição; o botão da grelha espera pelo PDF; os botões 🎮/💬/📷 junto à margem direita já não saem da página no telemóvel.','Editor: a «Ligação a um jogo» já não herda o título do artigo; se o jogo escolhido deixar de existir, aparece para escolher outro.','Turno no Armazém: o barco já não «parte» depois de a carga estar toda expedida; toque duplo já não salta o resultado; avisos não passam de uma fase para a seguinte; sem zoom no iPhone ao tocar várias vezes; área segura do iPhone; modo escuro legível e iPhones mais antigos; rótulos dos cartões já não tapam texto.']],
  ['2.17.2','03/12/2026',['Turno no Armazém: a ilustração do topo já não aparece cortada em ecrãs largos (o camião e o navio veem-se inteiros; o céu, o cais e o mar prolongam-se para os lados).']],
  ['2.17.1','03/12/2026',['Turno no Armazém mais confortável no telemóvel: margens certas, botão principal sempre à vista em baixo, fases indicadas por números, guia de remessa e caixas compactas, paletes numa fila que desliza com a estante 2×2 visível, encomenda do picking em duas colunas por cima do mapa.','Corrigido: a mensagem de aviso escondida podia tapar o botão «Expedir».']],
@@ -99,7 +100,7 @@ const local={
  async moderar(id,estado){const c=this.d.coms.find(x=>x.id===id);if(c){c.estado=estado;this.save()}},
  async visita(ed,z,origem){this.d.visitas.push({ed,z,origem,u:DEV,t:new Date().toISOString()});if(this.d.visitas.length>5000)this.d.visitas.splice(0,1000);this.save()},
  async estatisticas(ed){const v=this.d.visitas.filter(x=>x.ed===ed),por={},dias={};v.forEach(x=>{const a=por[x.z]=por[x.z]||{artigo:x.z,visitas:0,u:new Set()};a.visitas++;a.u.add(x.u);const d=x.t.slice(0,10);dias[d]=(dias[d]||0)+1});
-  return {visitas:v.length,leitores:new Set(v.map(x=>x.u)).size,partilha:v.filter(x=>x.origem==='partilha').length,artigos:Object.values(por).map(a=>({artigo:a.artigo,visitas:a.visitas,leitores:a.u.size})),dias:Object.entries(dias).sort().map(([dia,n])=>({dia,n}))}},
+  return {visitas:v.length,leitores:new Set(v.map(x=>x.u)).size,partilha:v.filter(x=>x.origem!=='app'&&x.origem!=='qr').length,origens:Object.values(v.filter(x=>x.origem&&x.origem!=='app').reduce((o,x)=>{const a=o[x.origem]=o[x.origem]||{origem:x.origem,visitas:0,u:new Set()};a.visitas++;a.u.add(x.u);return o},{})).map(a=>({origem:a.origem,visitas:a.visitas,leitores:a.u.size})).sort((a,b)=>b.leitores-a.leitores),artigos:Object.values(por).map(a=>({artigo:a.artigo,visitas:a.visitas,leitores:a.u.size})),dias:Object.entries(dias).sort().map(([dia,n])=>({dia,n}))}},
  async subir(blob,ext){const k='p2/'+rid()+'.'+ext;await idb.put(k,blob);return 'idb:'+k},
  async apagarFicheiro(u){if(u&&u.startsWith('idb:'))await idb.del(u.slice(4))},
  async definicao(k){return (this.d.defs||{})[k]??null},
@@ -155,7 +156,7 @@ const AJUDA_SERVIDOR='A sessão não está a chegar ao servidor. Quase sempre é
 async function ligar(){
  if(DEMO){modo='demo';prof=!!LS.get('p2-prof-demo',false);return}
  try{
-  await loadScript('lib/supabase.js?v=2.17.3');
+  await loadScript('lib/supabase.js?v=2.18.0');
   const cl=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey);
   const {data}=await cl.auth.getSession();
   if(!data.session){const r=await cl.auth.signInAnonymously();if(r.error)throw r.error}
@@ -170,7 +171,7 @@ async function ligar(){
 async function edicaoExemplo(){try{const r=await fetch('demo/edicao-demo.json',{cache:'no-cache'});if(!r.ok)return null;const e=await r.json();e.exemplo=true;return e}catch(e){return null}}
 
 /* pdf.js */
-async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.17.3');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
+async function pdfLib(){if(!window.pdfjsLib){await loadScript('lib/pdf.min.js?v=2.18.0');window.pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}return window.pdfjsLib}
 
 function anoLetivo(d){d=d||new Date();const a=d.getFullYear();return d.getMonth()>=8?a+'/'+(a+1):(a-1)+'/'+a}
 function periodoDe(t){t=String(t||'');const m=t.match(/\b([123])\s*\.?\s*[º°o]?\s*per[íi]odo\b(?:[^\d]{0,24}(\d{4})\s*[\/–-]\s*(\d{2,4}))?/i);if(!m)return '';const yy=m[2]?[m[2],m[3]]:(t.match(/\b(20\d\d)\s*[\/–-]\s*(\d{2}|20\d\d)\b/)||[]).slice(1);let y='';if(yy[0])y=' '+yy[0]+'/'+(yy[1].length===2?yy[0].slice(0,2)+yy[1]:yy[1]);return m[1]+'.º período'+y}
