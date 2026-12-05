@@ -64,6 +64,8 @@ const eds = linhas.map(x => x.dados).filter(d => d && d.v === 2 && d.pub !== fal
 const pasta = join(RAIZ, 'e');
 if (existsSync(pasta)) rmSync(pasta, {recursive: true, force: true});
 let total = 0;
+mkdirSync(pasta, {recursive: true});
+writeFileSync(join(pasta, 'index.html'), `<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><title>Repórter da Calheta</title><meta http-equiv="refresh" content="0;url=../#arquivo"><link rel="canonical" href="${BASE}"></head><body><a href="../#arquivo">Repórter da Calheta</a></body></html>\n`);
 const escreve = (rel, html) => {const f = join(pasta, rel, 'index.html'); mkdirSync(dirname(f), {recursive: true}); writeFileSync(f, html); total++};
 
 for (const e of eds) {
